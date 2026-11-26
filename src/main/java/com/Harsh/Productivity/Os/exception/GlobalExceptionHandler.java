@@ -1,6 +1,5 @@
 package com.Harsh.Productivity.Os.exception;
-import com.Harsh.Productivity.Os.ai.exception.AiResponseException;
-import com.Harsh.Productivity.Os.ai.exception.AiUnavailableException;
+import com.Harsh.Productivity.Os.ai.exception.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -48,6 +47,29 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header("Retry-After", "30")
                 .body(Map.of("error", "AI_UNAVAILABLE", "message", ex.getMessage()));
+    }
+    // 500: a tool failed internally. The details are in the logs, never in the response.
+    @ExceptionHandler(AiToolFailureException.class)
+    public ResponseEntity<Map<String, String>> handleAiToolFailure(AiToolFailureException ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "AI_TOOL_FAILURE", "message", "The assistant could not complete that request."));
+    }
+    @ExceptionHandler(PendingActionNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleActionNotFound(PendingActionNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", "ACTION_NOT_FOUND", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PendingActionExpiredException.class)
+    public ResponseEntity<Map<String, String>> handleActionExpired(PendingActionExpiredException ex) {
+        return ResponseEntity.status(HttpStatus.GONE)
+                .body(Map.of("error", "ACTION_EXPIRED", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PendingActionStateException.class)
+    public ResponseEntity<Map<String, String>> handleActionState(PendingActionStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "ACTION_STATE_CONFLICT", "message", ex.getMessage()));
     }
 }
 

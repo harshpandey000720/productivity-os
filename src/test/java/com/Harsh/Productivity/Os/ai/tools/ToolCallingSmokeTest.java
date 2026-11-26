@@ -31,11 +31,8 @@ public class ToolCallingSmokeTest {
         return AiServices.builder(DeadlineAssistant.class)
                 .chatModel(model)
                 .tools(new DeadlineTools())
-                .toolArgumentsErrorHandler((error, context) ->
-                        ToolErrorHandlerResult.text(error.getMessage()))
-                .toolExecutionErrorHandler((error, context) -> {
-                    throw new RuntimeException(error);
-                })
+                .toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
+                .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
                 .build();
     }
     @ParameterizedTest

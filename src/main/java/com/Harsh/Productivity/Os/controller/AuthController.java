@@ -14,8 +14,6 @@ public class AuthController {
     AuthService authService;
     @PostMapping("/register")
     public AuthResponse register(@RequestBody RegisterRequest request){
-        System.out.println("HIT REGISTER ENDPOINT!");
-        System.out.println("Received email: " + request.getEmail());
         return authService.register(request);
     }
     @PostMapping("/login")

@@ -1,7 +1,6 @@
 package com.Harsh.Productivity.Os.ai.tools;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.exception.ToolExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.time.Clock;
@@ -25,7 +24,7 @@ public class DeadlineTools {
             date = LocalDate.parse(deadline==null?"":deadline.trim());
         }catch (DateTimeParseException e){
             logger.error("Failed to parse deadline date: {}", deadline, e);
-            throw new ToolExecutionException("The date must be written as yyyy-MM-dd, for example 2026-12-31.");
+            throw new VisibleToolException("The date must be written as yyyy-MM-dd, for example 2026-12-31.");
         }
         long days=ChronoUnit.DAYS.between(LocalDate.now(clock), date);
         logger.info("tools=daysUntil deadline={} result={}",date,days);

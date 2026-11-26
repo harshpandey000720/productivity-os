@@ -240,6 +240,7 @@ if (taskList) {
             taskList.innerHTML = `<p class="empty-state" style="color: var(--danger)">Failed to connect to task service.</p>`;
         }
     }
+        window.reloadTasks = loadTasks;
     // Create: POST /Tasks
     document.getElementById('createTaskForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -334,89 +335,180 @@ if (taskList) {
     // Initial Load
     loadTasks();
 }
-// --- AI Assistant Client Flow (DEBUG VERSION) ---
-(function() { // Wrap in an immediately invoked function to ensure it runs
-    const aiChatForm = document.getElementById('aiChatForm');
-    const aiChatBox = document.getElementById('aiChatBox');
-    const aiPromptInput = document.getElementById('aiPromptInput');
-    const toggleAiBtn = document.getElementById('toggleAiBtn');
-    const aiWidget = document.querySelector('.ai-widget');
+// --- AI Assistant client: the model proposes, the user confirms ---
+(function () {
+    const form = document.getElementById('aiChatForm');
+    const box = document.getElementById('aiChatBox');
+    const input = document.getElementById('aiPromptInput');
+    const toggleBtn = document.getElementById('toggleAiBtn');
+    const widget = document.querySelector('.ai-widget');
+    if (!form || !box || !input) return;
 
-    console.log("AI Script Loaded. Found form:", !!aiChatForm);
-
-    // Close / Minimize button logic
-    if (toggleAiBtn && aiWidget) {
-        // Toggle minimize state on button click
-        toggleAiBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // Prevents the click from triggering the parent listener below
-            aiWidget.classList.toggle('minimized');
-            
-            // Swap the icon
-            if (aiWidget.classList.contains('minimized')) {
-                toggleAiBtn.textContent = '💬';
-            } else {
-                toggleAiBtn.textContent = '✖';
-            }
+    if (toggleBtn && widget) {
+        toggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            widget.classList.toggle('minimized');
+            toggleBtn.textContent = widget.classList.contains('minimized') ? '💬' : '✖';
         });
-
-        // Clicking anywhere on the minimized widget expands it again
-        aiWidget.addEventListener('click', () => {
-            if (aiWidget.classList.contains('minimized')) {
-                aiWidget.classList.remove('minimized');
-                toggleAiBtn.textContent = '✖';
+        widget.addEventListener('click', () => {
+            if (widget.classList.contains('minimized')) {
+                widget.classList.remove('minimized');
+                toggleBtn.textContent = '✖';
             }
         });
     }
 
-    if (aiChatForm) {
-        aiChatForm.addEventListener('submit', async (e) => {
-            e.preventDefault(); 
-            console.log("1. Form submitted. Default prevented.");
-            
-            const prompt = aiPromptInput.value.trim();
-            console.log("2. Prompt captured:", prompt);
-            
-            if (!prompt) return;
+    // textContent only: model output and task text are never parsed as HTML.
+    function addMessage(text, role) {
+        const div = document.createElement('div');
+        div.className = 'ai-msg ' + role;
+        div.textContent = text;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+        return div;
+    }
 
-            // 1. Show user message
-            appendAiMessage(prompt, 'user');
-            aiPromptInput.value = '';
-            console.log("3. User message appended to chat window.");
+    function addMeta(text) {
+        const div = document.createElement('div');
+        div.className = 'ai-meta';
+        div.textContent = text;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
 
-            // 2. Fetch from Spring Boot
-            try {
-                console.log("4. Sending POST request to backend...");
-                const res = await fetch(`${API_BASE_URL}/api/ai/chat`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${jwt}` 
-                    },
-                    body: JSON.stringify({ prompt: prompt })
-                });
+    function authHeaders() {
+        return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${jwt}` };
+    }
 
-                console.log("5. Received response. HTTP Status:", res.status);
+    function sessionExpired() {
+        localStorage.removeItem('jwtToken');
+        window.location.href = 'index.html';
+    }
 
-                if (res.ok) {
-                    const data = await res.json();
-                    console.log("6. Parsed JSON from backend:", data);
-                    appendAiMessage(data.message || "[Empty Reply from Backend]", 'bot');
+    async function readError(res) {
+        const text = await res.text();
+        try { return JSON.parse(text).message || text; } catch (e) { return text; }
+    }
+
+    function setDisabled(container, disabled) {
+        container.querySelectorAll('button').forEach(b => { b.disabled = disabled; });
+    }
+
+    async function resolveAction(card, id, verb, buttons) {
+        setDisabled(buttons, true);                       // one click, one request
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/ai/actions/${encodeURIComponent(id)}/${verb}`,
+                { method: 'POST', headers: authHeaders() });
+            if (res.status === 401 || res.status === 403) return sessionExpired();
+            if (res.ok) {
+                if (verb === 'confirm') {
+                    const result = await res.json();
+                    addMessage((result.alreadyConfirmed ? 'Already applied: ' : 'Done: ') + result.summary, 'bot');
+                    if (typeof window.reloadTasks === 'function') window.reloadTasks();
                 } else {
-                    appendAiMessage(`Backend rejected request: Status ${res.status}`, 'bot');
+                    addMessage('Cancelled. Nothing was changed.', 'bot');
                 }
-            } catch (err) {
-                console.error("7. Fetch Error:", err);
-                appendAiMessage("Network connection failed. Check console.", 'bot');
+                card.remove();
+                return;
             }
-        });
-
-        function appendAiMessage(text, role) {
-            console.log(`-> Appending [${role}] message:`, text);
-            const div = document.createElement('div');
-            div.className = `ai-msg ${role}`;
-            div.textContent = text;
-            aiChatBox.appendChild(div);
-            aiChatBox.scrollTop = aiChatBox.scrollHeight;
+            if (res.status === 410) { addMessage('That proposal expired. Ask me again.', 'bot'); card.remove(); return; }
+            if (res.status === 404) { addMessage('That proposal is no longer available.', 'bot'); card.remove(); return; }
+            addMessage('Could not apply it: ' + await readError(res), 'bot');
+            setDisabled(buttons, false);                  // the user can still cancel it
+        } catch (err) {
+            addMessage('Network error. Nothing was changed.', 'bot');
+            setDisabled(buttons, false);
         }
     }
+
+    function renderAction(action) {
+        const card = document.createElement('div');
+        card.className = 'ai-action';
+        card.dataset.actionId = action.id;
+
+        const summary = document.createElement('div');
+        summary.className = 'ai-action-summary';
+        summary.textContent = action.summary;             // written by the server from validated data
+
+        const buttons = document.createElement('div');
+        buttons.className = 'ai-action-buttons';
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'ai-btn confirm';
+        confirmBtn.textContent = 'Confirm';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'ai-btn cancel';
+        cancelBtn.textContent = 'Cancel';
+        confirmBtn.addEventListener('click', () => resolveAction(card, action.id, 'confirm', buttons));
+        cancelBtn.addEventListener('click', () => resolveAction(card, action.id, 'cancel', buttons));
+        buttons.append(confirmBtn, cancelBtn);
+
+        card.append(summary, buttons);
+        box.appendChild(card);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function renderActions(actions) {
+        actions.forEach(a => {
+            if (!box.querySelector(`[data-action-id="${a.id}"]`)) renderAction(a);
+        });
+    }
+
+    async function loadPendingActions() {
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/ai/actions`, { headers: authHeaders() });
+            if (res.ok) renderActions(await res.json());
+        } catch (err) { /* the widget still works without it */ }
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const prompt = input.value.trim();
+        if (!prompt) return;
+        addMessage(prompt, 'user');
+        input.value = '';
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        input.disabled = true;
+        const waiting = addMessage('Thinking...', 'bot');
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/ai/assistant`, {
+                method: 'POST', headers: authHeaders(), body: JSON.stringify({ message: prompt })
+            });
+            waiting.remove();
+            if (res.status === 401 || res.status === 403) return sessionExpired();
+            if (res.status === 429) {
+                addMessage(`You are asking too fast. Try again in ${res.headers.get('Retry-After') || '60'} seconds.`, 'bot');
+                return;
+            }
+            if (res.status === 503) {
+                addMessage('The assistant is unavailable right now. Your tasks still work normally.', 'bot');
+                return;
+            }
+            if (res.status === 502) {
+                addMessage('The assistant gave an unusable answer. Please rephrase and try again.', 'bot');
+                return;
+            }
+            if (!res.ok) { addMessage('Something went wrong (status ' + res.status + ').', 'bot'); return; }
+
+            const data = await res.json();
+            addMessage(data.answer || '[empty answer]', 'bot');
+            if (data.degraded) {
+                addMeta('Rule-based answer: the AI is offline.');
+            } else if (data.toolsUsed && data.toolsUsed.length) {
+                addMeta('Looked up: ' + data.toolsUsed.join(', '));
+            }
+            renderActions(data.pendingActions || []);
+        } catch (err) {
+            waiting.remove();
+            addMessage('Could not reach the server.', 'bot');
+        } finally {
+            submit.disabled = false;
+            input.disabled = false;
+            input.focus();
+        }
+    });
+
+    loadPendingActions();
 })();

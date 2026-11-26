@@ -120,15 +120,14 @@
     </div>
     <div class="ai-widget">
         <div class="ai-widget-header">
-            <span>🤖 Productivity OS Agent</span>
+            <span>🤖 Productivity OS Assistant</span>
             <button id="toggleAiBtn" class="btn-icon">✖</button>
         </div>
         <div id="aiChatBox" class="ai-chat-box">
-            <div class="ai-msg bot">System ready. Ask me to generate a roadmap or test the agent.</div>
+            <div class="ai-msg bot">I can look up your tasks and propose changes. Nothing changes until you press Confirm. I do not remember earlier messages, so ask complete questions.</div>
         </div>
         <form id="aiChatForm" class="ai-form">
-            <input type="text" id="aiPromptInput" placeholder="Type a prompt (e.g. status check)..." required
-                autocomplete="off">
+            <input type="text" id="aiPromptInput" placeholder="e.g. What is overdue?" required autocomplete="off" maxlength="1000">
             <button type="submit" class="btn-primary" style="padding: 0.5rem 1rem;">Send</button>
         </form>
     </div>
