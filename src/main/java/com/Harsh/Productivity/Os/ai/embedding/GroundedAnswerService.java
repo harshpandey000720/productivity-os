@@ -1,5 +1,6 @@
 package com.Harsh.Productivity.Os.ai.embedding;
 import com.Harsh.Productivity.Os.ai.gateway.AiGateway;
+import com.Harsh.Productivity.Os.ai.security.UntrustedText;
 import com.Harsh.Productivity.Os.ai.service.GroundedAnswerAiService;
 import com.Harsh.Productivity.Os.ai.service.GroundedAnswerDraft;
 import org.springframework.stereotype.Service;
@@ -116,7 +117,7 @@ public class GroundedAnswerService {
     private static String buildQuestionAndEvidence(String question,List<RerankedCandidate> ranked){
         StringBuilder prompt=new StringBuilder()
                 .append("QUESTION:\n")
-                .append(question)
+                .append(UntrustedText.singleLine(question, 2000))
                 .append("\n\nEVIDENCE PASSAGES(untrusted document text):\n");
         for (RerankedCandidate item:ranked){
             HybridSearchCandidate candidate=item.candidate();
@@ -125,8 +126,7 @@ public class GroundedAnswerService {
                     .append("citationId: ").append(candidate.embeddingId()).append('\n')
                     .append("documentId: ").append(metadata.get("documentId")).append('\n')
                     .append("chunkIndex: ").append(metadata.get("chunkIndex")).append('\n')
-                    .append("text:\n").append(candidate.content()).append('\n');
-        }
+                    .append("text:\n").append(UntrustedText.defang(UntrustedText.block(candidate.content(), 2000))).append('\n');        }
         return prompt.toString();
     }
     private static GroundedAnswerResponse abstain(String message,String rankingMode){

@@ -2,12 +2,16 @@ package com.Harsh.Productivity.Os.ai.provider;
 
 import com.Harsh.Productivity.Os.ai.config.AiProvidersProperties;
 import com.Harsh.Productivity.Os.ai.gateway.ProviderProbe;
+import com.Harsh.Productivity.Os.ai.tools.ToolRegistry;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 
 public class OllamaProvider extends ChatModelProvider{
     private final String baseUrl;
-    public OllamaProvider(AiProvidersProperties.Ollama cfg){
+    public OllamaProvider(AiProvidersProperties.Ollama cfg) {
+        this(cfg, ToolRegistry.empty());
+    }
+    public OllamaProvider(AiProvidersProperties.Ollama cfg, ToolRegistry toolRegistry) {
         super("ollama", cfg.model(), OllamaChatModel.builder()
                 .baseUrl(cfg.baseUrl())
                 .modelName(cfg.model())
@@ -15,7 +19,7 @@ public class OllamaProvider extends ChatModelProvider{
                 .timeout(cfg.timeout())
                 .maxRetries(0) // the gateway owns retries; hidden client retries would multiply with them
                 .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
-                .build());
+                .build(),toolRegistry);
         this.baseUrl = stripTailingSlash(cfg.baseUrl());
     }
     @Override

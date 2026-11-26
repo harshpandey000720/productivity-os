@@ -1,6 +1,11 @@
 package com.Harsh.Productivity.Os.ai.provider;
 import com.Harsh.Productivity.Os.ai.gateway.AiProvider;
 import com.Harsh.Productivity.Os.ai.gateway.ProviderProbe;
+import com.Harsh.Productivity.Os.ai.security.UntrustedText;
+import com.Harsh.Productivity.Os.ai.tools.ToolErrorPolicy;
+import com.Harsh.Productivity.Os.ai.tools.ToolRegistry;
+import com.Harsh.Productivity.Os.service.AiService;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.service.AiServices;
 import java.net.URI;
@@ -8,18 +13,25 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 public abstract class ChatModelProvider implements AiProvider {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    private static final int MAX_TOOL_CALLS_PER_REQUEST = 6;
     private final String id;
     private final String modelName;
     private final ChatModel chatModel;
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
-    public ChatModelProvider(String id, String modelName, ChatModel chatModel) {
+    private final ToolRegistry toolRegistry;
+    public ChatModelProvider(String id, String modelName, ChatModel chatModel, ToolRegistry toolRegistry) {
         this.id = id;
         this.modelName = modelName;
         this.chatModel = chatModel;
+        this.toolRegistry = toolRegistry;
+    }
+    public ChatModelProvider(String id, String modelName, ChatModel chatModel) {
+        this(id, modelName, chatModel, ToolRegistry.empty());
     }
     @Override
     public String id() {
@@ -31,7 +43,25 @@ public abstract class ChatModelProvider implements AiProvider {
     }
     @Override
     public <S> S service(Class<S> serviceType) {
-        return serviceType.cast(services.computeIfAbsent(serviceType, type -> AiServices.create(type, chatModel)));
+        return serviceType.cast(services.computeIfAbsent(serviceType, type -> buildService(type)));
+    }
+    private <S> S buildService(Class<S> type) {
+        List<Object> tools=toolRegistry.toolsFor(type);
+        if (tools.isEmpty()) {
+            return AiServices.create(type,chatModel);
+        }
+        return AiServices.builder(type)
+                .chatModel(chatModel)
+                .tools(tools.toArray())
+                .toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
+                .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
+                .hallucinatedToolNameStrategy(request -> ToolExecutionResultMessage.from(request,
+                                "Error: there is no tool named '" + UntrustedText.singleLine(request.name(), 60)
+                                        + "'. Use only the provided tools."))
+                //A hijacked model cannot loop on tools forever
+                .maxToolCallingRoundTrips(MAX_TOOL_CALLS_PER_REQUEST)
+//                .maxSequentialToolsInvocations(MAX_TOOL_CALLS_PER_REQUEST)->Deprecated
+                .build();
     }
     @Override
     public ProviderProbe probeInference(){
