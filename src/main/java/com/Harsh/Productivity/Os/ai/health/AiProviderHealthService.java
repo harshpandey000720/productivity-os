@@ -17,7 +17,7 @@ import static org.springframework.http.ResponseEntity.ok;
 
 @Service
 public class AiProviderHealthService {
-    private static final Duration DEEP_CACHE_TTL = Duration.ofMinutes(60);
+    private static final Duration DEEP_CACHE_TTL = Duration.ofSeconds(60);
     private record CachedProbe(ProviderProbe probe, Instant at){}
     private final AiGateway gateway;
     private final AiProvidersProperties props;
