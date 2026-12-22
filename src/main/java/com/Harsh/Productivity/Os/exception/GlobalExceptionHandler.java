@@ -71,5 +71,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "ACTION_STATE_CONFLICT", "message", ex.getMessage()));
     }
+
+    @ExceptionHandler(InvalidDocumentException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidDocument(InvalidDocumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "INVALID_DOCUMENT", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicateDocumentException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateDocument(DuplicateDocumentException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "DUPLICATE_DOCUMENT", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleDocumentNotFound(DocumentNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "DOCUMENT_NOT_FOUND", "message", ex.getMessage()));
+    }
 }
 

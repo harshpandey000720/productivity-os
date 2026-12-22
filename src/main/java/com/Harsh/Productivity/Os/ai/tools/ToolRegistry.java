@@ -8,8 +8,12 @@ import java.util.Map;
 public class ToolRegistry {
     private final Map<Class<?>, List<Object>> toolsBYService;
     @Autowired
-    public  ToolRegistry(TaskQueryTools taskQueryTools,TaskActionTools  taskActionTools) {
-        this(Map.of(ProductivityAssistant.class,List.of(taskQueryTools,taskActionTools)));
+    public ToolRegistry(TaskQueryTools taskQueryTools, TaskActionTools taskActionTools, DocumentSearchTools documentTools) {
+        this(Map.of(ProductivityAssistant.class, List.of(taskQueryTools, taskActionTools, documentTools)));
+    }
+
+    public ToolRegistry(TaskQueryTools taskQueryTools, TaskActionTools taskActionTools) {
+        this(Map.of(ProductivityAssistant.class, List.of(taskQueryTools, taskActionTools)));
     }
     private ToolRegistry(Map<Class<?>, List<Object>> toolsBYService) {
         this.toolsBYService = toolsBYService;

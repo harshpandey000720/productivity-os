@@ -92,4 +92,10 @@ public class VectorDocumentService {
             throw new IllegalArgumentException(fieldName + " must not be blank");
         }
     }
+    public void deleteDocument(String tenantId, String documentId) {
+        requireText(tenantId, "tenantId");
+        requireText(documentId, "documentId");
+        embeddingStore.removeAll(metadataKey("tenantId").isEqualTo(tenantId)
+                .and(metadataKey("documentId").isEqualTo(documentId)));
+    }
 }

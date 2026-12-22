@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  */
 @Component
 public class AiMetrics {
-    private static final Set<String> KNOWN_TOOLS = Set.of("getMyTasks", "getOverdueTasks", "getTasksDueSoon", "proposeCreateTask", "proposeUpdateTask", "suggestPriority", "daysUntil");
+    private static final Set<String> KNOWN_TOOLS = Set.of("getMyTasks", "getOverdueTasks", "getTasksDueSoon", "proposeCreateTask", "proposeUpdateTask", "suggestPriority", "daysUntil","searchMyDocuments");
     private static final Set<String> KNOWN_EVENTS = Set.of("proposed", "confirmed", "cancelled", "expired");
     private final MeterRegistry registry;
     public AiMetrics(MeterRegistry registry) {
