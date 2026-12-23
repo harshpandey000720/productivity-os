@@ -31,7 +31,7 @@ class McpTaskToolsTest {
         when(context.transportContext()).thenReturn(McpTransportContext.create(
                 Map.of(McpCaller.AUTH_KEY, new UsernamePasswordAuthenticationToken(user, null, List.of()))));
         return context;
-    }git
+    }
     private static String text(CallToolResult result) {
         return ((McpSchema.TextContent) result.content().get(0)).text();
     }
