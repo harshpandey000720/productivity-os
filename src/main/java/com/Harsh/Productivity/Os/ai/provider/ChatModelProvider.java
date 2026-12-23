@@ -6,6 +6,7 @@ import com.Harsh.Productivity.Os.ai.tools.ToolErrorPolicy;
 import com.Harsh.Productivity.Os.ai.tools.ToolRegistry;
 import com.Harsh.Productivity.Os.service.AiService;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.mcp.McpToolProvider;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.service.AiServices;
 import java.net.URI;
@@ -24,11 +25,22 @@ public abstract class ChatModelProvider implements AiProvider {
     private final ChatModel chatModel;
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
     private final ToolRegistry toolRegistry;
-    public ChatModelProvider(String id, String modelName, ChatModel chatModel, ToolRegistry toolRegistry) {
+    private final McpToolProvider externalMcpToolProvider;
+    public ChatModelProvider(
+            String id,
+            String modelName,
+            ChatModel chatModel,
+            ToolRegistry toolRegistry,
+            McpToolProvider externalMcpToolProvider
+    ) {
         this.id = id;
         this.modelName = modelName;
         this.chatModel = chatModel;
         this.toolRegistry = toolRegistry;
+        this.externalMcpToolProvider = externalMcpToolProvider;
+    }
+    public ChatModelProvider(String id, String modelName, ChatModel chatModel, ToolRegistry toolRegistry) {
+        this(id, modelName, chatModel, toolRegistry, null);
     }
     public ChatModelProvider(String id, String modelName, ChatModel chatModel) {
         this(id, modelName, chatModel, ToolRegistry.empty());
@@ -46,22 +58,47 @@ public abstract class ChatModelProvider implements AiProvider {
         return serviceType.cast(services.computeIfAbsent(serviceType, type -> buildService(type)));
     }
     private <S> S buildService(Class<S> type) {
-        List<Object> tools=toolRegistry.toolsFor(type);
-        if (tools.isEmpty()) {
-            return AiServices.create(type,chatModel);
+        List<Object> tools = toolRegistry.toolsFor(type);
+
+        if (tools.isEmpty() && externalMcpToolProvider == null) {
+            return AiServices.create(type, chatModel);
         }
-        return AiServices.builder(type)
-                .chatModel(chatModel)
-                .tools(tools.toArray())
-                .toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
-                .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
-                .hallucinatedToolNameStrategy(request -> ToolExecutionResultMessage.from(request,
-                                "Error: there is no tool named '" + UntrustedText.singleLine(request.name(), 60)
-                                        + "'. Use only the provided tools."))
-                //A hijacked model cannot loop on tools forever
-                .maxToolCallingRoundTrips(MAX_TOOL_CALLS_PER_REQUEST)
-//                .maxSequentialToolsInvocations(MAX_TOOL_CALLS_PER_REQUEST)->Deprecated
-                .build();
+
+        var builder = AiServices.builder(type)
+                .chatModel(chatModel);
+
+        if (!tools.isEmpty()) {
+            builder.tools(tools.toArray());
+        }
+
+        if (externalMcpToolProvider != null) {
+            builder.toolProvider(externalMcpToolProvider)
+                    .toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
+                    .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
+                    .hallucinatedToolNameStrategy(request ->
+                            ToolExecutionResultMessage.from(
+                                    request,
+                                    "Error: there is no tool named '"
+                                            + UntrustedText.singleLine(request.name(), 60)
+                                            + "'. Use only the provided tools."
+                            )
+                    )
+                    .maxToolCallingRoundTrips(MAX_TOOL_CALLS_PER_REQUEST);
+        } else if (!tools.isEmpty()) {
+            builder.toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
+                    .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
+                    .hallucinatedToolNameStrategy(request ->
+                            ToolExecutionResultMessage.from(
+                                    request,
+                                    "Error: there is no tool named '"
+                                            + UntrustedText.singleLine(request.name(), 60)
+                                            + "'. Use only the provided tools."
+                            )
+                    )
+                    .maxToolCallingRoundTrips(MAX_TOOL_CALLS_PER_REQUEST);
+        }
+
+        return builder.build();
     }
     @Override
     public ProviderProbe probeInference(){
