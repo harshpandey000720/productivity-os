@@ -38,33 +38,33 @@ public class SecurityConfig {
     }
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)throws Exception{
-        return http
-                .cors(Customizer.withDefaults())
-                .csrf(customizer->customizer.disable())
-                .authorizeHttpRequests(request->request
-                        .requestMatchers("/register","/login").permitAll()
-                        .requestMatchers("/api/ai/**").authenticated()
-                        .anyRequest().authenticated())
-                .httpBasic(Customizer.withDefaults())
-                .sessionManagement(session->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .build();
 //        return http
 //                .cors(Customizer.withDefaults())
-//                .csrf(csrf -> csrf.disable())
-//                .authorizeHttpRequests(auth -> auth
-//                        .requestMatchers(
-//                                "/", "/index.html", "/home.html",
-//                                "/style.css", "/script.js", "/favicon.ico",
-//                                "/**/*.css", "/**/*.js"
-//                        ).permitAll()
-//                        .requestMatchers(HttpMethod.POST, "/register", "/login").permitAll()
-//                        .anyRequest().authenticated()
-//                )
-//                .sessionManagement(session ->
-//                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+//                .csrf(customizer->customizer.disable())
+//                .authorizeHttpRequests(request->request
+//                        .requestMatchers("/register","/login").permitAll()
+//                        .requestMatchers("/api/ai/**").authenticated()
+//                        .anyRequest().authenticated())
+//                .httpBasic(Customizer.withDefaults())
+//                .sessionManagement(session->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 //                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
 //                .build();
+        return http
+                .cors(Customizer.withDefaults())
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/", "/index.html", "/home.html",
+                                "/style.css", "/script.js", "/favicon.ico",
+                                "/**/*.css", "/**/*.js"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/register", "/login").permitAll()
+                        .anyRequest().authenticated()
+                )
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
     }
     @Bean
     public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService){

@@ -3,8 +3,8 @@ import com.Harsh.Productivity.Os.ai.document.DocumentSearchService;
 import com.Harsh.Productivity.Os.ai.dto.AiCitationView;
 import com.Harsh.Productivity.Os.ai.dto.AiStreamRequest;
 import com.Harsh.Productivity.Os.ai.dto.PreparedAiStream;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -15,8 +15,8 @@ public class StreamingRagPromptService {
     private static final int TOP_K = 5;
     private static final int MAX_EXCERPT_CHARS = 1200;
     private final DocumentSearchService documentSearchService;
-    private final ObjectMapper objectMapper;
-    public StreamingRagPromptService(DocumentSearchService documentSearchService, ObjectMapper objectMapper){
+    private final JsonMapper  objectMapper;
+    public StreamingRagPromptService(DocumentSearchService documentSearchService, JsonMapper  objectMapper){
         this.documentSearchService = documentSearchService;
         this.objectMapper = objectMapper;
     }

@@ -1,0 +1,23 @@
+.ai-widget { max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); }
+.ai-tabs { display: flex; border-bottom: 1px solid var(--border-color); }
+.ai-tabs button { flex: 1; padding: 0.5rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-muted); font-weight: 600; cursor: pointer; }
+.ai-tabs button[aria-pressed="true"] { color: var(--text-main); border-bottom-color: var(--accent); }
+.ai-panel { display: flex; flex-direction: column; min-height: 0; }
+.ai-panel[hidden], .ai-widget.minimized .ai-tabs, .ai-widget.minimized .ai-panel { display: none; }
+
+.ai-chat { padding: 0.75rem; overflow-y: auto; font-size: 0.85rem; }
+.ai-chat form { gap: 0; }
+.ai-chat label { display: block; margin: 0.5rem 0 0.25rem; }
+.ai-chat textarea, .ai-chat input { width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 8px; color: inherit; background: var(--input-bg); }
+.ai-chat textarea { min-height: 60px; resize: vertical; }
+.ai-chat-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+.ai-chat button { padding: 0.45rem 0.9rem; border: 0; border-radius: 8px; cursor: pointer; }
+.ai-chat button[type="button"] { background: var(--border-color); color: var(--text-main); }
+.ai-chat button:disabled { cursor: not-allowed; opacity: 0.55; }
+.ai-chat-messages { display: grid; align-content: start; gap: 0.6rem; height: 200px; flex-shrink: 0; overflow-y: auto; }
+.ai-chat-messages:empty::before { content: "Ask a question about your documents."; color: var(--text-muted); }
+.ai-message { padding: 0.6rem; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-message-user { background: var(--accent); color: #fff; }
+.ai-message-assistant { background: var(--bg-color); border: 1px solid var(--border-color); }
+.ai-message-citations { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid var(--border-color); font-size: 0.8rem; }
+.ai-message-citations li { margin: 0.4rem 0 0.4rem 1rem; }

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Productivity OS - Dashboard</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ai-chat.css">
     <script>
         // Auth Guard: runs before paint
         if (!localStorage.getItem('jwtToken')) {
@@ -13,116 +14,122 @@
     </script>
 </head>
 <body class="dashboard-body">
-    <header class="navbar">
-        <h1>Productivity OS</h1>
-        <div class="nav-actions">
-            <button id="themeToggle" class="theme-toggle nav-theme-toggle" type="button">🌙</button>
-            <button class="btn-primary" id="openCreateModalBtn">+ New Task</button>
-            <button class="btn-danger" id="logoutBtn">Log Out</button>
-        </div>
-    </header>
-    <!-- Search & Filter Controls -->
-    <section class="toolbar">
-        <div class="search-box">
-            <input type="text" id="searchInput" placeholder="Search tasks by title or description...">
-        </div>
-        <div class="filter-group">
-            <select id="statusFilter">
-                <option value="ALL">All Statuses</option>
-                <option value="TODO">TODO</option>
-                <option value="IN_PROGRESS">IN PROGRESS</option>
-                <option value="DONE">DONE</option>
-            </select>
-            <select id="priorityFilter">
-                <option value="ALL">All Priorities</option>
-                <option value="LOW">LOW</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-            </select>
-        </div>
-    </section>
-    <!-- Task Cards Container -->
-    <main id="taskList" class="task-container">
-        <p class="loading-state">Loading your tasks...</p>
-    </main>
-    <!-- Create Task Modal -->
-    <div id="createTaskModal" class="modal-overlay hidden">
-        <div class="modal">
-            <h2>Create New Task</h2>
-            <form id="createTaskForm">
-                <div class="form-group">
-                    <label for="createTitle">Title</label>
-                    <input type="text" id="createTitle" placeholder="Task title" required>
-                </div>
-                <div class="form-group">
-                    <label for="createDescription">Description</label>
-                    <textarea id="createDescription" rows="3" placeholder="Task details"></textarea>
-                </div>
-                <div class="form-group">
-                    <label for="createPriority">Priority</label>
-                    <select id="createPriority">
-                        <option value="LOW">LOW</option>
-                        <option value="MEDIUM" selected>MEDIUM</option>
-                        <option value="HIGH">HIGH</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="createDeadline">Deadline</label>
-                    <input type="date" id="createDeadline">
-                </div>
-                <div class="modal-buttons">
-                    <button type="button" class="btn-secondary" id="closeCreateModalBtn">Cancel</button>
-                    <button type="submit" class="btn-primary">Create Task</button>
-                </div>
-            </form>
-        </div>
+<header class="navbar">
+    <h1>Productivity OS</h1>
+    <div class="nav-actions">
+        <button id="themeToggle" class="theme-toggle nav-theme-toggle" type="button">🌙</button>
+        <button class="btn-primary" id="openCreateModalBtn">+ New Task</button>
+        <button class="btn-danger" id="logoutBtn">Log Out</button>
     </div>
-    <!-- Edit Task Modal -->
-    <div id="editTaskModal" class="modal-overlay hidden">
-        <div class="modal">
-            <h2>Edit Task</h2>
-            <form id="editTaskForm">
-                <input type="hidden" id="editTaskId">
-                <div class="form-group">
-                    <label for="editTitle">Title</label>
-                    <input type="text" id="editTitle" placeholder="Task title" required>
-                </div>
-                <div class="form-group">
-                    <label for="editDescription">Description</label>
-                    <textarea id="editDescription" rows="3" placeholder="Task details"></textarea>
-                </div>
-                <div class="form-group">
-                    <label for="editPriority">Priority</label>
-                    <select id="editPriority">
-                        <option value="LOW">LOW</option>
-                        <option value="MEDIUM">MEDIUM</option>
-                        <option value="HIGH">HIGH</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="editStatus">Status</label>
-                    <select id="editStatus">
-                        <option value="TODO">TODO</option>
-                        <option value="IN_PROGRESS">IN PROGRESS</option>
-                        <option value="DONE">DONE</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="editDeadline">Deadline</label>
-                    <input type="date" id="editDeadline">
-                </div>
-                <div class="modal-buttons">
-                    <button type="button" class="btn-secondary" id="closeEditModalBtn">Cancel</button>
-                    <button type="submit" class="btn-primary">Save Changes</button>
-                </div>
-            </form>
-        </div>
+</header>
+<!-- Search & Filter Controls -->
+<section class="toolbar">
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search tasks by title or description...">
     </div>
-    <div class="ai-widget">
-        <div class="ai-widget-header">
-            <span>🤖 Productivity OS Assistant</span>
-            <button id="toggleAiBtn" class="btn-icon">✖</button>
-        </div>
+    <div class="filter-group">
+        <select id="statusFilter">
+            <option value="ALL">All Statuses</option>
+            <option value="TODO">TODO</option>
+            <option value="IN_PROGRESS">IN PROGRESS</option>
+            <option value="DONE">DONE</option>
+        </select>
+        <select id="priorityFilter">
+            <option value="ALL">All Priorities</option>
+            <option value="LOW">LOW</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="HIGH">HIGH</option>
+        </select>
+    </div>
+</section>
+<!-- Task Cards Container -->
+<main id="taskList" class="task-container">
+    <p class="loading-state">Loading your tasks...</p>
+</main>
+<!-- Create Task Modal -->
+<div id="createTaskModal" class="modal-overlay hidden">
+    <div class="modal">
+        <h2>Create New Task</h2>
+        <form id="createTaskForm">
+            <div class="form-group">
+                <label for="createTitle">Title</label>
+                <input type="text" id="createTitle" placeholder="Task title" required>
+            </div>
+            <div class="form-group">
+                <label for="createDescription">Description</label>
+                <textarea id="createDescription" rows="3" placeholder="Task details"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="createPriority">Priority</label>
+                <select id="createPriority">
+                    <option value="LOW">LOW</option>
+                    <option value="MEDIUM" selected>MEDIUM</option>
+                    <option value="HIGH">HIGH</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="createDeadline">Deadline</label>
+                <input type="date" id="createDeadline">
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-secondary" id="closeCreateModalBtn">Cancel</button>
+                <button type="submit" class="btn-primary">Create Task</button>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- Edit Task Modal -->
+<div id="editTaskModal" class="modal-overlay hidden">
+    <div class="modal">
+        <h2>Edit Task</h2>
+        <form id="editTaskForm">
+            <input type="hidden" id="editTaskId">
+            <div class="form-group">
+                <label for="editTitle">Title</label>
+                <input type="text" id="editTitle" placeholder="Task title" required>
+            </div>
+            <div class="form-group">
+                <label for="editDescription">Description</label>
+                <textarea id="editDescription" rows="3" placeholder="Task details"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="editPriority">Priority</label>
+                <select id="editPriority">
+                    <option value="LOW">LOW</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HIGH">HIGH</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="editStatus">Status</label>
+                <select id="editStatus">
+                    <option value="TODO">TODO</option>
+                    <option value="IN_PROGRESS">IN PROGRESS</option>
+                    <option value="DONE">DONE</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="editDeadline">Deadline</label>
+                <input type="date" id="editDeadline">
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-secondary" id="closeEditModalBtn">Cancel</button>
+                <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- AI corner widget -->
+<div class="ai-widget">
+    <div class="ai-widget-header">
+        <span>🤖 Productivity OS Assistant</span>
+        <button id="toggleAiBtn" class="btn-icon">✖</button>
+    </div>
+    <div class="ai-tabs">
+        <button type="button" data-panel="aiTasksPanel" aria-pressed="true">Tasks</button>
+        <button type="button" data-panel="aiDocsPanel" aria-pressed="false">Documents</button>
+    </div>
+    <div id="aiTasksPanel" class="ai-panel">
         <div id="aiChatBox" class="ai-chat-box">
             <div class="ai-msg bot">I can look up your tasks and propose changes. Nothing changes until you press Confirm. I do not remember earlier messages, so ask complete questions.</div>
         </div>
@@ -131,6 +138,23 @@
             <button type="submit" class="btn-primary" style="padding: 0.5rem 1rem;">Send</button>
         </form>
     </div>
-    <script src="script.js"></script>
+    <div id="aiDocsPanel" class="ai-panel ai-chat" hidden>
+        <div id="aiChatMessages" class="ai-chat-messages" role="log" aria-live="polite"></div>
+        <p id="aiChatStatus" role="status" aria-live="polite"></p>
+        <form id="aiDocForm">
+            <label for="aiMessage">Question</label>
+            <textarea id="aiMessage" maxlength="5000" required placeholder="Ask a question about your work"></textarea>
+            <label for="aiDocumentId">Document ID (optional)</label>
+            <input id="aiDocumentId" maxlength="100" placeholder="Leave blank to search your documents">
+            <div class="ai-chat-actions">
+                <button id="aiSendButton" type="submit">Send</button>
+                <button id="aiCancelButton" type="button" disabled>Cancel</button>
+                <button id="aiRetryButton" type="button" hidden>Retry</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="script.js"></script>
+<script src="ai-chat.js"></script>
 </body>
 </html>
