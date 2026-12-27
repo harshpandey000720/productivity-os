@@ -7,6 +7,7 @@ import dev.langchain4j.agent.tool.Tool;
 import org.springframework.stereotype.Component;
 @Component
 public class DocumentSearchTools {
+    private final AiToolArgumentValidator validator = new AiToolArgumentValidator();
     private final DocumentSearchService search;
     public DocumentSearchTools(DocumentSearchService search) {
         this.search = search;
@@ -17,6 +18,9 @@ public class DocumentSearchTools {
     public DocumentSearchResult searchMyDocuments(
             @P("What to look for, at most 500 characters") String query,
             @P(value = "How many passages to return, 1 to 10. Defaults to 5.", required = false) Integer topK) {
-        return search.search(AuthenticatedUser.requireName(), query, topK, null);
+        String owner = AuthenticatedUser.requireName();
+        String cleanQuery = validator.requiredText(query, "query", 500);
+        Integer limit = topK == null ? null : validator.intInRange(topK, "topK", 1, 10);
+        return search.search(owner, cleanQuery, limit, null);
     }
 }

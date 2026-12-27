@@ -27,11 +27,10 @@ public class TaskQueryTools {
     static final int DEFAULT_DAYS=7;
     static final int MAX_DAYS=90;
     private static final int MAX_DESCRIPTION_CHARS=200;
-    private static final List<String> STATUSES=List.of("TODO","IN_PROGRESS","DONE");
-    private static final List<String> PRIORITIES=List.of("LOW","MEDIUM","HIGH");
     private static final Comparator<Task> BY_DEADLINE_THEN_ID = Comparator
             .comparing(Task::getDeadline,Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
             .thenComparing(Task::getId,Comparator.nullsLast(Comparator.<Integer>naturalOrder()));
+    private final AiToolArgumentValidator validator=new AiToolArgumentValidator();
     private final TaskService taskService;
     private final Clock clock;
     @Autowired
@@ -48,8 +47,8 @@ public class TaskQueryTools {
             + "Never use the desired or recommended priority as a filter.")
     public TaskListResult getMyTasks(@P(value="Filter by the task's current status: TODO, IN_PROGRESS or DONE. Omit to include all statuses.",required = false)String status,
                                      @P(value="Filter by the task's current priority: LOW, MEDIUM or HIGH. Omit to include all priorities.",required = false)String priority){
-        String wantedStatus=normalize(status,STATUSES,"status");
-        String wantedPriority=normalize(priority,PRIORITIES,"priority");
+        String wantedStatus=validator.optionalStatus(status);
+        String wantedPriority=validator.optionalPriority(priority);
         LocalDate today=LocalDate.now(clock);
         List<Task> matching=loadTasks().stream()
                 .filter(t->wantedStatus==null||wantedStatus.equals(statusOf(t)))
@@ -74,10 +73,7 @@ public class TaskQueryTools {
     @Tool("Lists the signed-in user's tasks that are not DONE and are due from today up to a number of days ahead, "
             + "soonest first. Use this for questions like 'what is due this week' or 'what is due soon'.")
     public TaskListResult getTasksDueSoon(@P(value="How many days ahead to look,from 1 to 90. Defaults to 7.",required = false)Integer days){
-        int window=days==null?DEFAULT_DAYS:days;
-        if(window<1||window>MAX_DAYS){
-            throw new VisibleToolException("days must be a whole number between 1 and "+MAX_DAYS+".");
-        }
+        int window=days==null?DEFAULT_DAYS:validator.intInRange(days,"days",1,MAX_DAYS);
         LocalDate today=LocalDate.now(clock);
         LocalDate last=today.plusDays(window);
         List<Task> matching = loadTasks().stream()
@@ -110,15 +106,5 @@ public class TaskQueryTools {
     }
     private static String priorityOf(Task t) {
         return t.getPriority() == null ? "MEDIUM" : t.getPriority().trim().toUpperCase(Locale.ROOT);
-    }
-    private static String normalize(String value,List<String> allowed,String field){
-        if(value==null||value.isBlank()){
-            return null;
-        }
-        String cleaned=value.strip().toUpperCase(Locale.ROOT).replace(' ','_').replace('-','_');
-        if(!allowed.contains(cleaned)){
-            throw new VisibleToolException(field+" must be one of: "+String.join(", ", allowed)+".");
-        }
-        return cleaned;
     }
 }

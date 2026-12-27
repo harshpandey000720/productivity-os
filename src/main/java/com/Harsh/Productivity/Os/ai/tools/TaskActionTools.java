@@ -14,7 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,8 +30,7 @@ public class TaskActionTools {
     static final int MAX_TITLE=200;
     static final int MAX_DESCRIPTION=2000;
     static final int MAX_YEARS_AHEAD=5;
-    private static final List<String> STATUSES=List.of("TODO","IN_PROGRESS","DONE");
-    private static final List<String> PRIORITIES=List.of("LOW","MEDIUM","HIGH");
+    private final AiToolArgumentValidator validator=new AiToolArgumentValidator();
     private final  TaskService taskService;
     private final PendingActionService actions;
     private final Clock clock;
@@ -54,15 +52,14 @@ public class TaskActionTools {
             @P(value = "LOW, MEDIUM or HIGH. Defaults to MEDIUM.", required = false) String priority,
             @P(value = "Deadline as an ISO date yyyy-MM-dd, today or later. Omit when there is none.", required = false) String deadline) {
         String owner = AuthenticatedUser.requireName();
-        String cleanTitle = cleanTitle(title);
-        String cleanDescription = cleanDescription(description);
-        String cleanPriority = normalize(priority, PRIORITIES, "priority");
+        String cleanTitle = validator.requiredText(UntrustedText.normalizeLine(title), "title", MAX_TITLE);
+        String cleanDescription = validator.optionalText(UntrustedText.normalizeBlock(description), "description", MAX_DESCRIPTION);
+        String cleanPriority = validator.optionalPriority(priority);
         if (cleanPriority == null) {
             cleanPriority = "MEDIUM";
         }
         LocalDate date = parseDeadline(deadline);
         rejectExistingDuplicate(cleanTitle, date);
-
         Map<String, String> payload = Map.of(
                 "title", cleanTitle,
                 "description", cleanDescription,
@@ -82,15 +79,14 @@ public class TaskActionTools {
             @P(value = "New priority: LOW, MEDIUM or HIGH", required = false) String priority,
             @P(value = "New deadline as an ISO date yyyy-MM-dd, today or later", required = false) String deadline) {
         String owner = AuthenticatedUser.requireName();
-        requireTaskId(taskId);
-        String newStatus = normalize(status, STATUSES, "status");
-        String newPriority = normalize(priority, PRIORITIES, "priority");
+        validator.positiveId(taskId, "taskId");
+        String newStatus = validator.optionalStatus(status);
+        String newPriority = validator.optionalPriority(priority);
         LocalDate newDeadline = parseDeadline(deadline);
         if (newStatus == null && newPriority == null && newDeadline == null) {
             throw new VisibleToolException("Provide at least one of status, priority or deadline to change.");
         }
         Task current = currentTask(taskId);
-
         Map<String, String> payload = new LinkedHashMap<>();
         payload.put("taskId", String.valueOf(taskId));
         List<String> changes = new ArrayList<>();
@@ -112,14 +108,13 @@ public class TaskActionTools {
         String summary = "Update task #" + taskId + " \"" + current.getTitle() + "\": " + String.join(", ", changes);
         return propose(owner, ActionType.UPDATE_TASK, payload, summary);
     }
-
     @Tool("Returns the recommended priority for one of the signed-in user's tasks. "
             + "Call this for ANY question about what priority a task should have. "
             + "Never work out a priority yourself. It only suggests and changes nothing.")
     public PriorityAdvice suggestPriority(
             @P("Numeric task id taken from getMyTasks. Do not pass the task title.") Integer taskId) {
         AuthenticatedUser.requireName();
-        requireTaskId(taskId);
+        validator.positiveId(taskId, "taskId");
         Task task = currentTask(taskId);
         String current = priorityOf(task);
         if ("DONE".equals(statusOf(task))) {
@@ -160,10 +155,8 @@ public class TaskActionTools {
         catch (ResourceNotFoundException e) {
             task = null;
         }
-
         if (task == null)
             throw new VisibleToolException("The user has no task with id " + id + ".");
-
         return task;
     }
     private void rejectExistingDuplicate(String title,LocalDate deadline){
@@ -177,38 +170,11 @@ public class TaskActionTools {
             throw new VisibleToolException("The user already has a task with that title and deadline, so nothing was proposed.");
         }
     }
-    private static void requireTaskId(Integer taskId){
-        if(taskId==null||taskId<1){
-            throw new VisibleToolException("taskId must be a positive whole number taken from a task list.");
-        }
-    }
-    private static String cleanTitle(String title){
-        String cleaned= UntrustedText.normalizeLine(title);
-        if(cleaned.isEmpty()){
-            throw new VisibleToolException("The title must not be empty.");
-        }
-        if(cleaned.length()>MAX_TITLE){
-            throw new VisibleToolException("The title must be at most"+MAX_TITLE+" characters.");
-        }
-        return cleaned;
-    }
-    private static String cleanDescription(String description){
-        String cleaned= UntrustedText.normalizeBlock(description);
-        if (cleaned.length()>MAX_DESCRIPTION){
-            throw new VisibleToolException("The description must be at most " + MAX_DESCRIPTION + " characters.");
-        }
-        return cleaned;
-    }
     private LocalDate parseDeadline(String deadline){
         if(deadline==null||deadline.isBlank()){
             return null;
         }
-        LocalDate date;
-        try {
-            date = LocalDate.parse(deadline.strip());
-        }catch (DateTimeParseException e) {
-            throw new VisibleToolException("The deadline must be written as yyyy-MM-dd, for example 2026-12-31. Omit it if there is none.");
-        }
+        LocalDate date=validator.deadline(deadline);
         LocalDate today = LocalDate.now(clock);
         if(date.isBefore(today)){
             throw new VisibleToolException("The deadline must be today or later.");
@@ -217,16 +183,6 @@ public class TaskActionTools {
             throw new VisibleToolException("The deadline is too far in the future.");
         }
         return date;
-    }
-    private static String normalize(String value,List<String> allowed,String field){
-        if(value==null||value.isBlank()){
-            return null;
-        }
-        String cleaned=value.strip().toUpperCase(Locale.ROOT).replace(' ','_').replace('-','_');
-        if(!allowed.contains(cleaned)){
-            throw new VisibleToolException(field+" must be one of: "+String.join(", ", allowed)+".");
-        }
-        return cleaned;
     }
     private static String statusOf(Task t){
         return t.getStatus()==null?"TODO":t.getStatus().strip().toUpperCase(Locale.ROOT);
