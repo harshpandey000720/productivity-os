@@ -2,6 +2,7 @@ package com.Harsh.Productivity.Os.exception;
 import com.Harsh.Productivity.Os.ai.exception.*;
 import com.Harsh.Productivity.Os.ai.security.AiInputRejectedException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -100,6 +101,14 @@ public class GlobalExceptionHandler {
 
         problem.setTitle("AI request rejected");
         return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(AiCapacityExceededException.class)
+    public ResponseEntity<Map<String, String>> handleAiCapacity(AiCapacityExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Retry-After", "10")
+                .body(Map.of("error", "AI_BUSY", "message", "The assistant is busy. Please retry shortly."));
     }
 }
 

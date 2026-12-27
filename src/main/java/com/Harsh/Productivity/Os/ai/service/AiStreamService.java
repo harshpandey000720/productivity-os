@@ -3,7 +3,9 @@ import com.Harsh.Productivity.Os.ai.assistant.StreamingAssistant;
 import com.Harsh.Productivity.Os.ai.dto.AiStreamEvent;
 import com.Harsh.Productivity.Os.ai.dto.AiStreamRequest;
 import com.Harsh.Productivity.Os.ai.dto.PreparedAiStream;
+import com.Harsh.Productivity.Os.ai.exception.AiCapacityExceededException;
 import com.Harsh.Productivity.Os.ai.rag.StreamingRagPromptService;
+import com.Harsh.Productivity.Os.ai.security.AiConcurrencyGate;
 import dev.langchain4j.model.chat.response.StreamingHandle;
 import dev.langchain4j.service.TokenStream;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -24,12 +26,32 @@ public class AiStreamService {
     private final StreamingAssistant assistant;
     private final StreamingRagPromptService promptService;
     private final MeterRegistry meterRegistry;
-    public AiStreamService(StreamingAssistant assistant, StreamingRagPromptService promptService, MeterRegistry meterRegistry) {
+    private final AiConcurrencyGate concurrencyGate;
+    public AiStreamService(StreamingAssistant assistant, StreamingRagPromptService promptService, MeterRegistry meterRegistry,
+                           AiConcurrencyGate concurrencyGate) {
         this.assistant = assistant;
         this.promptService = promptService;
         this.meterRegistry = meterRegistry;
+        this.concurrencyGate = concurrencyGate;
     }
     public SseEmitter stream(AiStreamRequest request) {
+        if (!concurrencyGate.tryAcquire()) {
+            throw new AiCapacityExceededException();
+        }
+        AtomicBoolean released = new AtomicBoolean(false);
+        Runnable releasePermit = () -> {
+            if (released.compareAndSet(false, true)) {
+                concurrencyGate.release();
+            }
+        };
+        try {
+            return openStream(request, releasePermit);
+        } catch (RuntimeException | Error failure) {
+            releasePermit.run();
+            throw failure;
+        }
+    }
+    private SseEmitter openStream(AiStreamRequest request, Runnable releasePermit) {
         String requestId = UUID.randomUUID().toString();
         Timer.Sample totalTimer = Timer.start(meterRegistry);
         PreparedAiStream prepared;
@@ -54,8 +76,9 @@ public class AiStreamService {
             if (finished.compareAndSet(false, true)) {
                 recordOutcome(totalTimer, "cancelled");
                 StreamingHandle current = handle.get();
-                if (current != null) {
-                    cancel(current);
+                // Release only once the model has stopped. Otherwise a later model callback releases.
+                if (current != null && cancel(current)) {
+                    releasePermit.run();
                 }
             }
         };
@@ -65,14 +88,15 @@ public class AiStreamService {
             abort.run();
             emitter.complete();
         });
-
         try {
             tokenStream
                     .onPartialResponseWithContext((partial, context) -> {
                         handle.set(context.streamingHandle());
                         // The client may have left before the first token
                         if (finished.get()) {
-                            cancel(context.streamingHandle());
+                            if (cancel(context.streamingHandle())) {
+                                releasePermit.run();
+                            }
                             return;
                         }
                         if (firstToken.compareAndSet(true, false)) {
@@ -87,6 +111,7 @@ public class AiStreamService {
                         }
                     })
                     .onCompleteResponse(response -> {
+                        releasePermit.run();
                         // Claim the ending first, so a disconnect cannot record it too
                         if (!finished.compareAndSet(false, true)) {
                             return;
@@ -103,11 +128,11 @@ public class AiStreamService {
                         emitter.complete();
                     })
                     .onError(error -> {
+                        releasePermit.run();
                         if (finished.compareAndSet(false, true)) {
                             recordOutcome(totalTimer, "error");
                             log.warn("AI stream failed requestId={} errorType={}",
                                     requestId, error.getClass().getSimpleName());
-
                             send(emitter, "error", new AiStreamEvent.Error(
                                     requestId,
                                     "AI_STREAM_FAILED",
@@ -117,6 +142,7 @@ public class AiStreamService {
                     })
                     .start();
         } catch (RuntimeException error) {
+            releasePermit.run();
             if (finished.compareAndSet(false, true)) {
                 recordOutcome(totalTimer, "error");
                 log.warn("AI stream not started requestId={} errorType={}",
@@ -149,12 +175,14 @@ public class AiStreamService {
             return false;
         }
     }
-    private void cancel(StreamingHandle handle) {
+    private boolean cancel(StreamingHandle handle) {
         try {
             handle.cancel();
+            return true;
         } catch (RuntimeException failure) {
             // For example, a provider that does not support cancellation
             log.debug("Could not cancel stream errorType={}", failure.getClass().getSimpleName());
+            return false;
         }
     }
     private void recordOutcome(Timer.Sample timer, String outcome) {
