@@ -1,6 +1,8 @@
 package com.Harsh.Productivity.Os.exception;
 import com.Harsh.Productivity.Os.ai.exception.*;
+import com.Harsh.Productivity.Os.ai.security.AiInputRejectedException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -85,6 +87,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DocumentNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleDocumentNotFound(DocumentNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "DOCUMENT_NOT_FOUND", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(AiInputRejectedException.class)
+    public ResponseEntity<ProblemDetail> handleAiInputRejected(
+            AiInputRejectedException exception
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage()
+        );
+
+        problem.setTitle("AI request rejected");
+        return ResponseEntity.badRequest().body(problem);
     }
 }
 
