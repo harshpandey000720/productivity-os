@@ -2,70 +2,61 @@ package com.Harsh.Productivity.Os.service;
 import com.Harsh.Productivity.Os.entity.Task;
 import com.Harsh.Productivity.Os.entity.User;
 import com.Harsh.Productivity.Os.exception.ResourceNotFoundException;
-import com.Harsh.Productivity.Os.exception.TaskAccessDeniedException;
 import com.Harsh.Productivity.Os.exception.TaskAlreadyExistsException;
 import com.Harsh.Productivity.Os.repository.TaskRepository;
-import com.Harsh.Productivity.Os.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
+import com.Harsh.Productivity.Os.security.TenantContext;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 @Service
+@Transactional
 public class TaskService {
-    public Task getTaskById(int id1) {
-        User user = userRepository.findByEmail(SecurityContextHolder.getContext().getAuthentication().getName()).orElseThrow(()->new ResourceNotFoundException("User not found"));
-        return user.getTasks().stream().filter(t->t.getId().equals(id1)).findFirst().orElseThrow(()->new ResourceNotFoundException("Task not found"));
+    private final TaskRepository taskRepository;
+    private final TenantContext tenantContext;
+    public TaskService(TaskRepository taskRepository, TenantContext tenantContext) {
+        this.taskRepository = taskRepository;
+        this.tenantContext = tenantContext;
     }
-    public void deleteTask(int id1)  {
-        Task task = taskRepository.findById(id1)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
-
-        // 2. Fetch logged-in user
-        User user = userRepository.findByEmail(SecurityContextHolder.getContext().getAuthentication().getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not authenticated"));
-
-        // 3. Verify ownership (Fixes your cross-user deletion bug!)
-        if (!task.getUser().getId().equals(user.getId())) {
-            throw new TaskAccessDeniedException("You do not have permission to delete this task");
-        }
-
-        // 4. Delete safely
-        taskRepository.delete(task);
+    @Transactional(readOnly = true)
+    public List<Task> getTasks() {
+        User user = tenantContext.requireCurrentUser();
+        return taskRepository.findAllByUser_IdAndTenantId(user.getId(), user.getTenantId());
     }
-    public Task updateTask(int id,Task task)  {
-        Task existingTask=taskRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Task not found"));
-        User user = userRepository.findByEmail(SecurityContextHolder.getContext().getAuthentication().getName()).orElseThrow(()->new ResourceNotFoundException("User not authenticated"));
-        if (!existingTask.getUser().equals(user)) {
-            throw new TaskAccessDeniedException("task belongs to another user");
-        }
-        existingTask.setTitle(task.getTitle());
-        existingTask.setDescription(task.getDescription());
-        existingTask.setStatus(task.getStatus());
-        existingTask.setPriority(task.getPriority());
-        existingTask.setDeadline(task.getDeadline());
-        existingTask.setUpdatedAt(LocalDateTime.now());
-        return  taskRepository.save(existingTask);
+    @Transactional(readOnly = true)
+    public Task getTaskById(int id) {
+        return requireOwnedTask(id, tenantContext.requireCurrentUser());
     }
-    @Autowired
-    TaskRepository taskRepository;
-    @Autowired
-    UserRepository userRepository;
-    public Task addTask(Task task) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String email = authentication.getName();
-        User user=userRepository.findByEmail(email).orElseThrow();
-        Optional<Task> existing=taskRepository.findByUserAndTitleAndDeadline(user,task.getTitle(),task.getDeadline());
-        if(existing.isPresent()){
+    public Task addTask(Task requested) {
+        User user = tenantContext.requireCurrentUser();
+        if (taskRepository.existsByUser_IdAndTenantIdAndTitleAndDeadline(
+                user.getId(), user.getTenantId(), requested.getTitle(), requested.getDeadline())) {
             throw new TaskAlreadyExistsException("Task already exists");
         }
+        Task task = new Task();
+        copyEditableFields(requested, task);
         task.setUser(user);
+        task.setTenantId(user.getTenantId());
         return taskRepository.save(task);
     }
-    public List<Task> getTasks() {
-        User user= userRepository.findByEmail(SecurityContextHolder.getContext().getAuthentication().getName()).orElseThrow(()->new ResourceNotFoundException("User not found"));
-        return user.getTasks();
+    public Task updateTask(int id, Task requested) {
+        Task existing = requireOwnedTask(id, tenantContext.requireCurrentUser());
+        copyEditableFields(requested, existing);
+        existing.setUpdatedAt(LocalDateTime.now());
+        return taskRepository.save(existing);
+    }
+    public void deleteTask(int id) {
+        taskRepository.delete(requireOwnedTask(id, tenantContext.requireCurrentUser()));
+    }
+    private Task requireOwnedTask(int id, User user) {
+        return taskRepository.findByIdAndUser_IdAndTenantId(id, user.getId(), user.getTenantId())
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+    }
+    private void copyEditableFields(Task source, Task target) {
+        target.setTitle(source.getTitle());
+        target.setDescription(source.getDescription());
+        target.setStatus(source.getStatus());
+        target.setPriority(source.getPriority());
+        target.setDeadline(source.getDeadline());
     }
 }

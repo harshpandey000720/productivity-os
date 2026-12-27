@@ -287,7 +287,8 @@ public class TaskIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updatePayload))
         )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Task not found"));
         Task unalteredTask=taskRepository.findById(taskId).orElseThrow();
         assertEquals("User A Task",unalteredTask.getTitle());
     }
@@ -360,8 +361,8 @@ public class TaskIntegrationTest {
                 delete("/Tasks/" + taskId)
                         .header("Authorization", "Bearer " + userBToken)
         )
-                .andExpect(status().isForbidden())
-                .andExpect(content().string("You do not have permission to delete this task"));
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Task not found"));
         assertEquals(1, taskRepository.count());
     }
     @Test
