@@ -7,9 +7,10 @@ import com.Harsh.Productivity.Os.ai.security.UntrustedText;
 import com.Harsh.Productivity.Os.ai.tools.VisibleToolException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import com.Harsh.Productivity.Os.ai.embedding.CandidateRankingService;
+import java.util.LinkedHashMap;
+import java.util.Map;
 /**
  * Searches ONLY the documents the registry says this owner has. A documentId argument can only narrow that
  * set. A foreign id is not "forbidden": it simply does not exist for the caller, and nothing is searched for it.
@@ -21,16 +22,18 @@ public class DocumentSearchService {
     static final int MAX_TOP_K = 10;
     static final int MAX_QUERY_CHARS = 500;
     static final int EXCERPT_CHARS = 500;
+    private final CandidateRankingService ranking;
     private record Scored(RagDocument document, HybridSearchCandidate candidate) {
     }
     private final RagDocumentRepository documents;
     private final HybridDocumentSearchService hybrid;
     private final String tenantId;
-    public DocumentSearchService(RagDocumentRepository documents, HybridDocumentSearchService hybrid,
+    public DocumentSearchService(RagDocumentRepository documents, HybridDocumentSearchService hybrid,CandidateRankingService ranking,
                                  @Value("${ai.rag.default-tenant:default-tenant}") String tenantId) {
         this.documents = documents;
         this.hybrid = hybrid;
         this.tenantId = tenantId;
+        this.ranking = ranking;
     }
     public DocumentSearchResult search(String owner, String query, Integer topK, String documentId) {
         if (owner == null || owner.isBlank()) {
@@ -56,18 +59,45 @@ public class DocumentSearchService {
             }
         }
         List<RagDocument> searched = mine.stream().limit(MAX_DOCUMENTS_SEARCHED).toList();
-        List<Scored> scored = new ArrayList<>();
+        int candidateCount = Math.min(20, Math.max(12, k * 3));
+        Map<String, Scored> byId = new LinkedHashMap<>();
         for (RagDocument doc : searched) {
-            for (HybridSearchCandidate candidate : hybrid.search(tenantId, doc.getId(), cleanQuery, k)) {
-                scored.add(new Scored(doc, candidate));
+            List<HybridSearchCandidate> candidates =
+                    hybrid.search(
+                            tenantId,
+                            doc.getId(),
+                            cleanQuery,
+                            candidateCount
+                    );
+            for (HybridSearchCandidate candidate : candidates) {
+                byId.putIfAbsent(
+                        candidate.embeddingId(),
+                        new Scored(doc, candidate)
+                );
             }
         }
-        scored.sort(Comparator.<Scored>comparingDouble(s -> s.candidate().rrfScore()).reversed()
-                .thenComparing(s -> s.document().getId())
-                .thenComparingInt(s -> chunkIndex(s.candidate())));
-        List<DocumentHit> hits = scored.stream().limit(k)
-                .map(s -> new DocumentHit(s.document().getId(), s.document().getFilename(), chunkIndex(s.candidate()),
-                        UntrustedText.defang(UntrustedText.block(s.candidate().content(), EXCERPT_CHARS))))
+        List<HybridSearchCandidate> ranked = ranking.rank(
+                cleanQuery,
+                byId.values().stream()
+                        .map(Scored::candidate)
+                        .toList(),
+                k
+        );
+        List<DocumentHit> hits = ranked.stream()
+                .map(candidate -> {
+                    Scored item = byId.get(candidate.embeddingId());
+                    return new DocumentHit(
+                            item.document().getId(),
+                            item.document().getFilename(),
+                            chunkIndex(candidate),
+                            UntrustedText.defang(
+                                    UntrustedText.block(
+                                            candidate.content(),
+                                            EXCERPT_CHARS
+                                    )
+                            )
+                    );
+                })
                 .toList();
         return new DocumentSearchResult(searched.size(), mine.size() > searched.size(), DocumentSearchResult.NOTICE, hits);
     }

@@ -4,7 +4,7 @@ import com.Harsh.Productivity.Os.ai.gateway.ProviderProbe;
 import com.Harsh.Productivity.Os.ai.security.UntrustedText;
 import com.Harsh.Productivity.Os.ai.tools.ToolErrorPolicy;
 import com.Harsh.Productivity.Os.ai.tools.ToolRegistry;
-import com.Harsh.Productivity.Os.service.AiService;
+import com.Harsh.Productivity.Os.ai.assistant.ProductivityAssistant;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.mcp.McpToolProvider;
 import dev.langchain4j.model.chat.ChatModel;
@@ -59,19 +59,14 @@ public abstract class ChatModelProvider implements AiProvider {
     }
     private <S> S buildService(Class<S> type) {
         List<Object> tools = toolRegistry.toolsFor(type);
-
-        if (tools.isEmpty() && externalMcpToolProvider == null) {
-            return AiServices.create(type, chatModel);
-        }
+        boolean useExternalMcp = externalMcpToolProvider != null && type == ProductivityAssistant.class;
 
         var builder = AiServices.builder(type)
                 .chatModel(chatModel);
-
         if (!tools.isEmpty()) {
             builder.tools(tools.toArray());
         }
-
-        if (externalMcpToolProvider != null) {
+        if (useExternalMcp) {
             builder.toolProvider(externalMcpToolProvider)
                     .toolArgumentsErrorHandler(ToolErrorPolicy.argumentsHandler())
                     .toolExecutionErrorHandler(ToolErrorPolicy.executionHandler())
@@ -97,7 +92,6 @@ public abstract class ChatModelProvider implements AiProvider {
                     )
                     .maxToolCallingRoundTrips(MAX_TOOL_CALLS_PER_REQUEST);
         }
-
         return builder.build();
     }
     @Override

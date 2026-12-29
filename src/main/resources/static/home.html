@@ -3,158 +3,360 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Productivity OS - Dashboard</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="ai-chat.css">
-    <script>
-        // Auth Guard: runs before paint
-        if (!localStorage.getItem('jwtToken')) {
-            window.location.href = "index.html";
-        }
-    </script>
+    <title>Nexus | Productivity OS</title>
+    <link rel="stylesheet" href="nexus-dashboard.css">
+    <script src="nexus-dashboard.js" defer></script>
 </head>
-<body class="dashboard-body">
-<header class="navbar">
-    <h1>Productivity OS</h1>
-    <div class="nav-actions">
-        <button id="themeToggle" class="theme-toggle nav-theme-toggle" type="button">🌙</button>
-        <button class="btn-primary" id="openCreateModalBtn">+ New Task</button>
-        <button class="btn-danger" id="logoutBtn">Log Out</button>
-    </div>
-</header>
-<!-- Search & Filter Controls -->
-<section class="toolbar">
-    <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search tasks by title or description...">
-    </div>
-    <div class="filter-group">
-        <select id="statusFilter">
-            <option value="ALL">All Statuses</option>
-            <option value="TODO">TODO</option>
-            <option value="IN_PROGRESS">IN PROGRESS</option>
-            <option value="DONE">DONE</option>
-        </select>
-        <select id="priorityFilter">
-            <option value="ALL">All Priorities</option>
-            <option value="LOW">LOW</option>
-            <option value="MEDIUM">MEDIUM</option>
-            <option value="HIGH">HIGH</option>
-        </select>
-    </div>
-</section>
-<!-- Task Cards Container -->
-<main id="taskList" class="task-container">
-    <p class="loading-state">Loading your tasks...</p>
-</main>
-<!-- Create Task Modal -->
-<div id="createTaskModal" class="modal-overlay hidden">
-    <div class="modal">
-        <h2>Create New Task</h2>
-        <form id="createTaskForm">
-            <div class="form-group">
-                <label for="createTitle">Title</label>
-                <input type="text" id="createTitle" placeholder="Task title" required>
+
+<body>
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M3 10 12 3l9 7v10H3z"/>
+        <path d="M9 20v-7h6v7"/>
+    </symbol>
+    <symbol id="i-task" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="4"/>
+        <path d="m7 12 3 3 7-7"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l4 3"/>
+    </symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24">
+        <path d="M6 3h8l5 5v13H6z"/>
+        <path d="M14 3v6h5M9 13h7M9 17h7"/>
+    </symbol>
+    <symbol id="i-ai" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="15" rx="5"/>
+        <path d="M12 3v3M8 12h.1M16 12h.1M9 17h6"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5"/>
+        <path d="m16 16 5 5"/>
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="3"/>
+        <path d="M7 3v5M17 3v5M3 11h18"/>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7z"/>
+    </symbol>
+</svg>
+
+<div class="app-shell">
+
+    <aside class="sidebar">
+        <a href="#overview" class="brand">
+            <span class="brand-logo">N</span>
+            <span class="brand-copy">
+                <strong>Nexus</strong>
+                <small>Productivity OS</small>
+            </span>
+        </a>
+
+        <div class="sidebar-caption">WORKSPACE</div>
+
+        <nav class="sidebar-nav" aria-label="Workspace navigation">
+            <a href="#overview" class="nav-link active" data-nav="overview">
+                <svg class="icon"><use href="#i-home"/></svg>
+                <span>Overview</span>
+            </a>
+            <a href="#tasks" class="nav-link" data-nav="tasks">
+                <svg class="icon"><use href="#i-task"/></svg>
+                <span>My Tasks</span>
+            </a>
+            <a href="#deadlines" class="nav-link" data-nav="deadlines">
+                <svg class="icon"><use href="#i-calendar"/></svg>
+                <span>Deadlines</span>
+            </a>
+            <button type="button" class="nav-link" data-open-panel="documents" data-nav="documents">
+                <svg class="icon"><use href="#i-doc"/></svg>
+                <span>Documents</span>
+            </button>
+            <button type="button" class="nav-link" data-open-panel="assistant" data-nav="assistant">
+                <svg class="icon"><use href="#i-ai"/></svg>
+                <span>AI Assistant</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="workspace-label">
+                <span class="workspace-dot"></span>
+                Personal workspace
             </div>
-            <div class="form-group">
-                <label for="createDescription">Description</label>
-                <textarea id="createDescription" rows="3" placeholder="Task details"></textarea>
-            </div>
-            <div class="form-group">
-                <label for="createPriority">Priority</label>
-                <select id="createPriority">
-                    <option value="LOW">LOW</option>
-                    <option value="MEDIUM" selected>MEDIUM</option>
-                    <option value="HIGH">HIGH</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="createDeadline">Deadline</label>
-                <input type="date" id="createDeadline">
-            </div>
-            <div class="modal-buttons">
-                <button type="button" class="btn-secondary" id="closeCreateModalBtn">Cancel</button>
-                <button type="submit" class="btn-primary">Create Task</button>
-            </div>
-        </form>
-    </div>
-</div>
-<!-- Edit Task Modal -->
-<div id="editTaskModal" class="modal-overlay hidden">
-    <div class="modal">
-        <h2>Edit Task</h2>
-        <form id="editTaskForm">
-            <input type="hidden" id="editTaskId">
-            <div class="form-group">
-                <label for="editTitle">Title</label>
-                <input type="text" id="editTitle" placeholder="Task title" required>
-            </div>
-            <div class="form-group">
-                <label for="editDescription">Description</label>
-                <textarea id="editDescription" rows="3" placeholder="Task details"></textarea>
-            </div>
-            <div class="form-group">
-                <label for="editPriority">Priority</label>
-                <select id="editPriority">
-                    <option value="LOW">LOW</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="HIGH">HIGH</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="editStatus">Status</label>
-                <select id="editStatus">
-                    <option value="TODO">TODO</option>
-                    <option value="IN_PROGRESS">IN PROGRESS</option>
-                    <option value="DONE">DONE</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="editDeadline">Deadline</label>
-                <input type="date" id="editDeadline">
-            </div>
-            <div class="modal-buttons">
-                <button type="button" class="btn-secondary" id="closeEditModalBtn">Cancel</button>
-                <button type="submit" class="btn-primary">Save Changes</button>
-            </div>
-        </form>
-    </div>
-</div>
-<!-- AI corner widget -->
-<div class="ai-widget">
-    <div class="ai-widget-header">
-        <span>🤖 Productivity OS Assistant</span>
-        <button id="toggleAiBtn" class="btn-icon">✖</button>
-    </div>
-    <div class="ai-tabs">
-        <button type="button" data-panel="aiTasksPanel" aria-pressed="true">Tasks</button>
-        <button type="button" data-panel="aiDocsPanel" aria-pressed="false">Documents</button>
-    </div>
-    <div id="aiTasksPanel" class="ai-panel">
-        <div id="aiChatBox" class="ai-chat-box">
-            <div class="ai-msg bot">I can look up your tasks and propose changes. Nothing changes until you press Confirm. I do not remember earlier messages, so ask complete questions.</div>
+            <small>Nexus Productivity OS</small>
         </div>
-        <form id="aiChatForm" class="ai-form">
-            <input type="text" id="aiPromptInput" placeholder="e.g. What is overdue?" required autocomplete="off" maxlength="1000">
-            <button type="submit" class="btn-primary" style="padding: 0.5rem 1rem;">Send</button>
-        </form>
-    </div>
-    <div id="aiDocsPanel" class="ai-panel ai-chat" hidden>
-        <div id="aiChatMessages" class="ai-chat-messages" role="log" aria-live="polite"></div>
-        <p id="aiChatStatus" role="status" aria-live="polite"></p>
-        <form id="aiDocForm">
-            <label for="aiMessage">Question</label>
-            <textarea id="aiMessage" maxlength="5000" required placeholder="Ask a question about your work"></textarea>
-            <label for="aiDocumentId">Document ID (optional)</label>
-            <input id="aiDocumentId" maxlength="100" placeholder="Leave blank to search your documents">
-            <div class="ai-chat-actions">
-                <button id="aiSendButton" type="submit">Send</button>
-                <button id="aiCancelButton" type="button" disabled>Cancel</button>
-                <button id="aiRetryButton" type="button" hidden>Retry</button>
+    </aside>
+
+    <main class="main-content" id="overview">
+
+        <header class="topbar">
+            <div class="search-box">
+                <svg class="icon"><use href="#i-search"/></svg>
+                <input id="searchInput" type="search"
+                       placeholder="Search your tasks..."
+                       aria-label="Search tasks">
+                <kbd>Ctrl K</kbd>
             </div>
-        </form>
-    </div>
+
+            <div class="topbar-actions">
+                <button id="themeToggle" type="button" class="icon-button"
+                        aria-label="Toggle light and dark theme">☀</button>
+                <button id="logoutBtn" type="button" class="subtle-button">Log out</button>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div>
+                <div class="eyebrow">NEXUS WORKSPACE</div>
+                <h1 id="greeting">Your dashboard</h1>
+                <p>Plan smarter. Manage tasks. Explore your documents.</p>
+            </div>
+
+            <div class="date-pill">
+                <svg class="icon"><use href="#i-calendar"/></svg>
+                <span id="dashboardDate"></span>
+            </div>
+        </section>
+
+        <section class="stats-grid" aria-label="Task statistics">
+
+            <article class="stat-card purple">
+                <span class="stat-icon">
+                    <svg class="icon"><use href="#i-task"/></svg>
+                </span>
+                <div>
+                    <strong id="statToday">—</strong>
+                    <span>Due today</span>
+                </div>
+            </article>
+
+            <article class="stat-card blue">
+                <span class="stat-icon">
+                    <svg class="icon"><use href="#i-calendar"/></svg>
+                </span>
+                <div>
+                    <strong id="statUpcoming">—</strong>
+                    <span>Due next 7 days</span>
+                </div>
+            </article>
+
+            <article class="stat-card green">
+                <span class="stat-icon">
+                    <svg class="icon"><use href="#i-clock"/></svg>
+                </span>
+                <div>
+                    <strong id="statProgress">—</strong>
+                    <span>In progress</span>
+                </div>
+            </article>
+
+            <article class="stat-card orange">
+                <span class="stat-icon">!</span>
+                <div>
+                    <strong id="statOverdue">—</strong>
+                    <span>Overdue</span>
+                </div>
+            </article>
+
+        </section>
+
+        <div class="workspace-grid">
+
+            <div class="work-column">
+
+                <section class="panel" id="tasks">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="eyebrow">WORK MANAGEMENT</div>
+                            <h2>My Tasks</h2>
+                        </div>
+                        <button id="openCreateModalBtn" type="button" class="primary-button">
+                            + New Task
+                        </button>
+                    </div>
+
+                    <div class="filters">
+                        <select id="statusFilter" aria-label="Filter by status">
+                            <option value="ALL">All statuses</option>
+                            <option value="TODO">To do</option>
+                            <option value="IN_PROGRESS">In progress</option>
+                            <option value="DONE">Done</option>
+                        </select>
+
+                        <select id="priorityFilter" aria-label="Filter by priority">
+                            <option value="ALL">All priorities</option>
+                            <option value="LOW">Low</option>
+                            <option value="MEDIUM">Medium</option>
+                            <option value="HIGH">High</option>
+                        </select>
+                    </div>
+
+                    <div id="taskList" class="task-list" aria-live="polite">
+                        <p class="empty-state">Loading tasks…</p>
+                    </div>
+                </section>
+
+                <section class="panel" id="deadlines">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="eyebrow">LOOKING AHEAD</div>
+                            <h2>Upcoming Deadlines</h2>
+                        </div>
+                        <svg class="icon accent-icon"><use href="#i-calendar"/></svg>
+                    </div>
+
+                    <div id="deadlineList" class="deadline-list">
+                        <p class="muted">Loading deadlines…</p>
+                    </div>
+                </section>
+
+            </div>
+
+            <section class="panel assistant-panel" id="nexusAssistant">
+                <div class="assistant-heading">
+                    <span class="assistant-icon">
+                        <svg class="icon"><use href="#i-ai"/></svg>
+                    </span>
+                    <div>
+                        <div class="eyebrow">LOCAL AI</div>
+                        <h2>Nexus Assistant</h2>
+                    </div>
+                </div>
+
+                <div class="assistant-tabs" role="tablist" aria-label="Assistant mode">
+                    <button id="tasksTab" type="button" role="tab"
+                            aria-selected="true" aria-controls="taskPanel">
+                        Tasks
+                    </button>
+                    <button id="docsTab" type="button" role="tab"
+                            aria-selected="false" aria-controls="docPanel">
+                        Documents
+                    </button>
+                </div>
+
+                <div id="taskPanel" role="tabpanel" aria-labelledby="tasksTab">
+                    <div id="taskChat" class="chat-log" role="log" aria-live="polite">
+                        <div class="bubble bot">
+                            I can look up your tasks, suggest priorities and propose
+                            changes for you to confirm. Ask a complete question to begin.
+                        </div>
+                    </div>
+
+                    <div class="suggestions">
+                        <button type="button" data-prompt="What tasks are due in the next 7 days?">
+                            Due this week
+                        </button>
+                        <button type="button" data-prompt="What tasks are overdue?">
+                            Overdue tasks
+                        </button>
+                    </div>
+
+                    <form id="taskChatForm" class="chat-form">
+                        <label class="sr-only" for="taskPrompt">Ask about tasks</label>
+                        <textarea id="taskPrompt" rows="2" maxlength="1000"
+                                  placeholder="Ask about your tasks..." required></textarea>
+                        <button id="taskSend" class="primary-button" type="submit">Send</button>
+                    </form>
+                </div>
+
+                <div id="docPanel" role="tabpanel" aria-labelledby="docsTab" hidden>
+
+                    <div class="document-library">
+                        <h3>Document Library</h3>
+                        <p class="muted">Upload a .txt or .md file to ask questions about it.</p>
+
+                        <form id="uploadForm" class="upload-form">
+                            <label class="file-label" for="documentFile">Choose document</label>
+                            <input id="documentFile" type="file" accept=".txt,.md" required>
+                            <button id="uploadBtn" type="submit" class="primary-button">
+                                <svg class="icon"><use href="#i-upload"/></svg>
+                                Upload
+                            </button>
+                        </form>
+
+                        <p id="uploadStatus" class="status-text" role="status"></p>
+
+                        <div id="documentList" class="document-list"></div>
+                    </div>
+
+                    <label for="documentSelect" class="field-label">Search in</label>
+                    <select id="documentSelect" class="field-input">
+                        <option value="">All my documents</option>
+                    </select>
+
+                    <div id="docChat" class="chat-log doc-chat" role="log" aria-live="polite">
+                        <div class="bubble bot">
+                            Ask a question about your uploaded documents.
+                        </div>
+                    </div>
+
+                    <form id="docChatForm" class="chat-form">
+                        <label class="sr-only" for="docPrompt">Ask about documents</label>
+                        <textarea id="docPrompt" rows="2" maxlength="5000"
+                                  placeholder="Ask about your documents..." required></textarea>
+                        <div class="button-row">
+                            <button id="docSend" class="primary-button" type="submit">Send</button>
+                            <button id="docCancel" class="subtle-button" type="button" disabled>
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+
+                    <p id="streamStatus" class="status-text" role="status"></p>
+                </div>
+            </section>
+
+        </div>
+    </main>
 </div>
-<script src="script.js"></script>
-<script src="ai-chat.js"></script>
+
+<dialog id="taskDialog" class="task-dialog">
+    <form id="taskForm">
+        <div class="dialog-heading">
+            <h2 id="taskDialogTitle">New Task</h2>
+            <button id="closeDialog" class="icon-button" type="button" aria-label="Close">×</button>
+        </div>
+
+        <input id="taskId" type="hidden">
+
+        <label class="field-label" for="taskTitle">Title</label>
+        <input id="taskTitle" class="field-input" required placeholder="Task title">
+
+        <label class="field-label" for="taskDescription">Description</label>
+        <textarea id="taskDescription" class="field-input" rows="3"
+                  placeholder="Task details"></textarea>
+
+        <label class="field-label" for="taskPriority">Priority</label>
+        <select id="taskPriority" class="field-input">
+            <option value="LOW">Low</option>
+            <option value="MEDIUM" selected>Medium</option>
+            <option value="HIGH">High</option>
+        </select>
+
+        <label class="field-label" for="taskStatus">Status</label>
+        <select id="taskStatus" class="field-input">
+            <option value="TODO">To do</option>
+            <option value="IN_PROGRESS">In progress</option>
+            <option value="DONE">Done</option>
+        </select>
+
+        <label class="field-label" for="taskDeadline">Deadline</label>
+        <input id="taskDeadline" class="field-input" type="date">
+
+        <p id="taskFormStatus" class="status-text" role="status"></p>
+
+        <div class="button-row">
+            <button id="cancelTask" type="button" class="subtle-button">Cancel</button>
+            <button id="saveTask" type="submit" class="primary-button">Save Task</button>
+        </div>
+    </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
 </body>
 </html>

@@ -188,6 +188,11 @@ if (taskList) {
         renderTasks(filtered);
     }
     function renderTasks(tasks) {
+        window.dispatchEvent(
+            new CustomEvent("nexus:tasks", {
+                detail: allTasks.slice()
+            })
+        );
         taskList.innerHTML = "";
         if (tasks.length === 0) {
             taskList.innerHTML = `<p class="empty-state">No matching tasks found.</p>`;
