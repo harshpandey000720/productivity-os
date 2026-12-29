@@ -9,7 +9,9 @@ The application runs as a Spring Boot backend with a browser frontend.
 
 ## Architecture baseline
 
-This overview describes the source at commit `5c1bfc7`.
+The application implementation baseline is commit `5c1bfc7`.
+
+The documentation baseline is commit `2320ed1`.
 
 The recorded Maven verification on 30 December 2026 passed.
 
@@ -48,3 +50,90 @@ flowchart TD
     G --> O[Ollama models]
     S --> O
     S --> D
+```
+
+## AI orchestration
+
+`AiGateway` coordinates the configured primary and fallback Ollama models.
+
+LangChain4j provides typed AI services and tool-calling integration.
+
+The primary chat model is Qwen and the fallback model is Llama 3.2.
+
+The gateway supports
+
+- Provider priority
+- Retry handling
+- Backoff between attempts
+- Circuit breakers
+- Fallback execution
+- Provider health reporting
+- Gateway metrics
+
+## Task assistant
+
+`ProductivityAssistant` defines the assistant interface.
+
+`AssistantService` coordinates requests through the gateway.
+
+Application tools support task queries, deadline calculations,
+priority suggestions, and proposed task changes.
+
+The application applies proposed changes through a separate
+confirmation flow.
+
+## Document retrieval
+
+Document ingestion creates chunks and embeddings.
+
+Hybrid retrieval combines pgvector similarity search with PostgreSQL
+full-text search.
+
+Reciprocal Rank Fusion combines the ranked lists.
+
+`CandidateRankingService` selects a bounded shortlist and invokes
+the configured RRF-only or local ONNX ranking implementation.
+
+See [Document Q&A and RAG](document-qa-rag.md).
+
+## Streaming
+
+The browser consumes Server-Sent Events from the streaming endpoint.
+
+Responses include incremental text and document references.
+
+The frontend handles completion and error events.
+
+## MCP
+
+Spring AI supplies the MCP server integration.
+
+LangChain4j supplies the optional external MCP client.
+
+The external time tool was observed in the assistant's `toolsUsed`
+response during the local demonstration.
+
+See [MCP integration](mcp.md).
+
+## Persistence
+
+Flyway manages the application schema in PostgreSQL.
+
+The local Compose configuration starts PostgreSQL with pgvector and
+a persistent volume.
+
+The database contains application tables, document records, and
+embedding records.
+
+## Observability
+
+Micrometer records gateway, assistant, tool, and application events.
+
+Actuator and the Prometheus registry are included.
+
+## Deployment boundary
+
+The verified local workflow runs Spring Boot, PostgreSQL, and Ollama.
+
+Application packaging, continuous integration, deployment, and release
+demonstration work are tracked in [Week 8](../weekly/week-08.md).
