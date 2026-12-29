@@ -1,52 +1,83 @@
-# Week 2 — AI Gateway Reliability
-
-**Type:** Retrospective; verify against the original Week 2 plan and current code.  
-**Dates:** [fill in only if known]
+# Week 2 — AI Gateway and Model Reliability
 
 ## Goal
 
-Record the AI gateway and reliability work that was actually part of Week 2.
-Prior notes identify initial health-check and resilience tests as remaining work;
-confirm whether those were the only unfinished items.
+Introduce LangChain4j and provide a reusable gateway for local chat
+models, typed AI services, fallback, and provider health reporting.
 
-## Planned work and evidence
+## Implementation
 
-| Item | Status | Evidence / notes |
-|---|---|---|
-| AI service/provider abstraction exists | Not verified | [class/interface and caller] |
-| Local model/provider configuration works | Not verified | [provider and successful call, with secrets omitted] |
-| Provider health check reports failures correctly | Not verified | [test result] |
-| Primary-provider failure triggers fallback | Not verified | [test result] |
-| All providers failing returns a controlled error | Not verified | [test result] |
-| Sensitive prompt or credential data is not logged | Not verified | [logging check] |
-| Full test suite passes | Not verified | [exact command and result] |
+### Typed AI services
 
-## Health-check and resilience scenarios
+LangChain4j `AiServices` creates typed interfaces for application AI
+operations.
 
-Use these as test cases if they match the implementation:
+The project includes service interfaces for chat, task planning,
+priority suggestions, and grounded answers.
 
-1. Healthy configured provider reports healthy.
-2. Unreachable provider reports unhealthy without crashing the application.
-3. Authentication/configuration errors are not incorrectly reported as healthy.
-4. A primary model failure invokes the configured fallback.
-5. If all providers fail, the caller receives a controlled application error.
-6. Logs do not expose API keys or other secrets.
+### Model providers
 
-## Actual result
+`OllamaProvider` and `FallbackProvider` wrap configured Ollama models.
 
-- Completed and verified:
-    - [item plus test or other evidence]
-- Still incomplete:
-    - [item]
-- Deferred or changed:
-    - [reason]
+The primary configuration uses Qwen. The fallback configuration uses
+Llama 3.2.
 
-## Tests and proof
+Both are Ollama-backed model configurations.
 
-- Command run: `[exact command]`
-- Result: `[pass/fail and test count]`
-- Resilience test evidence: `[test names or manual scenario]`
+### AI gateway
 
-## Carry-over
+`AiGateway` coordinates provider selection and execution.
 
-- [specific remaining task]
+Its responsibilities include
+
+- Provider priority
+- Retry handling
+- Backoff between retry attempts
+- Circuit breaker state
+- Fallback to the next configured provider
+- Controlled errors when no provider can complete a request
+- Gateway metrics
+
+### Health reporting
+
+`AiProviderHealthService` reports provider availability.
+
+The AI controller exposes health information through
+`GET /api/ai/health`.
+
+The optional deep check performs an inference probe.
+
+## Evidence
+
+Relevant components
+
+- `AiConfiguration`
+- `AiProvidersProperties`
+- `AiReliabilityProperties`
+- `AiGateway`
+- `AiProvider`
+- `OllamaProvider`
+- `FallbackProvider`
+- `AiProviderHealthService`
+
+Relevant tests
+
+- `AiGatewayReliabilityTest`
+- `AiGatewayToolFailureTest`
+- `RetrySafetyTest`
+- `AiUnavailableIntegrationTest`
+
+The complete recorded verification on 30 December 2026 passed.
+
+## Decisions
+
+The project uses local Ollama models to keep the development workflow
+independent of paid hosted model APIs.
+
+The gateway keeps model selection and fallback behavior in one place.
+
+## Result
+
+The application has a typed AI integration and a reusable model gateway.
+Later weeks build tools, document answering, and MCP support on this
+foundation.

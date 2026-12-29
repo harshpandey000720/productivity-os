@@ -1,94 +1,253 @@
 # Productivity OS
 
-A secure, full-stack task and productivity management platform built with Spring Boot — currently evolving from a task manager into an AI-augmented system ("Nexus") using LangChain4j.
+Productivity OS is a full-stack productivity platform with a local AI
+assistant called Nexus. It combines task management, document retrieval,
+tool-calling, MCP integration, and streaming responses in a Spring Boot
+application.
 
-## Status
-
-**Core application: working and tested.** Auth, task management, and the frontend are fully functional. The AI layer is under active development — a basic chat endpoint exists today; the full orchestration layer (RAG, tool-calling agent, MCP, streaming) is in progress (see [Roadmap](#roadmap--nexus-ai-layer-in-progress)).
+The project runs local language and embedding models through Ollama.
+PostgreSQL and pgvector provide application persistence and vector storage.
 
 ## Features
 
-- **JWT authentication** — stateless login/register flow with BCrypt-hashed passwords
-- **Task management** — full CRUD (title, description, status, priority, deadline)
-- **Per-user ownership enforcement** — users can only view/edit/delete their own tasks, enforced at the service layer
-- **Search & filter** — client-side filtering by status, priority, and text search
-- **Light/dark theme** — persisted per browser
-- **Test coverage** — unit tests (JUnit 5 + Mockito) and integration tests (`MockMvc`, `@DataJpaTest`) covering auth, CRUD, and ownership edge cases (e.g. cross-user access attempts)
+### Productivity workspace
 
-## Tech Stack
+- Account registration and login
+- Task creation, editing, deletion, and filtering
+- Dashboard statistics and upcoming deadlines
+- Light and dark themes
+- AI-assisted task queries and priority suggestions
+- Proposed task changes with a separate confirmation flow
+
+### Nexus AI
+
+- LangChain4j typed AI services
+- Primary and fallback Ollama models
+- Gateway retries, circuit breakers, and provider health checks
+- Document upload and chunking
+- Local embeddings with dimension validation
+- PostgreSQL vector and full-text retrieval
+- Reciprocal Rank Fusion
+- Configurable local ONNX reranking
+- Document references and excerpts
+- Token streaming through Server-Sent Events
+- MCP server and optional external MCP client
+
+### Operations
+
+- Flyway database migrations
+- Docker Compose for PostgreSQL and pgvector
+- Maven unit and integration testing
+- Spring Boot Actuator and Micrometer metrics
+- Prometheus registry integration
+
+## Technology stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Java 25, Spring Boot 4, Spring Security, Spring Data JPA / Hibernate |
-| Auth | JWT (`jjwt`), BCrypt |
-| Database | MySQL (migrating to PostgreSQL + pgvector) |
-| AI | Spring AI + Ollama (early integration) → migrating to LangChain4j |
-| Frontend | HTML, CSS, vanilla JavaScript |
-| Testing | JUnit 5, Mockito, MockMvc, H2 (in-memory test DB) |
+| Backend | Java 25, Spring Boot 4 |
+| Persistence | PostgreSQL, Spring Data JPA, Flyway |
+| Vector storage | pgvector |
+| AI orchestration | LangChain4j |
+| Local inference | Ollama |
+| MCP server | Spring AI MCP |
+| MCP client | LangChain4j MCP |
+| Frontend | HTML, CSS, JavaScript |
+| Streaming | Server-Sent Events |
+| Observability | Micrometer, Actuator, Prometheus |
+| Testing | JUnit, Mockito, Spring Boot Test, Testcontainers |
+| Local database runtime | Docker Compose |
+| Build | Maven Wrapper |
 
-## Roadmap — Nexus AI Layer (in progress)
+## Architecture
 
-Evolving the existing AI endpoint into a full orchestration layer, not a separate project:
+```mermaid
+flowchart TD
+    UI[Nexus browser dashboard] --> API[Spring Boot API]
 
-- [ ] Multi-model gateway (OpenAI + Ollama) with automatic fallback
-- [ ] Typed `AiServices` interfaces (LangChain4j) replacing raw prompt strings
-- [ ] Hybrid RAG over task history — vector + keyword search with reranking
-- [ ] ReAct-style agent with tool-calling (task queries, calculator, web search)
-- [ ] Persistent chat memory (PostgreSQL-backed, not in-memory)
-- [ ] MCP server (expose tools) + MCP client (consume an external server)
-- [ ] Token-streaming React dashboard (SSE/WebSockets)
-- [ ] Observability — per-call latency, token, and cost metrics
+    API --> TASKS[Task services]
+    API --> ASSIST[Assistant service]
+    API --> DOCS[Document services]
+    API --> STREAM[Streaming service]
 
-## API Endpoints
+    ASSIST --> GATEWAY[AI gateway]
+    GATEWAY --> PRIMARY[Primary Ollama model]
+    GATEWAY --> FALLBACK[Fallback Ollama model]
 
-| Method | Endpoint | Description | Auth required |
-|---|---|---|---|
-| POST | `/register` | Create a new account | No |
-| POST | `/login` | Authenticate, returns JWT | No |
-| GET | `/Tasks` | List current user's tasks | Yes |
-| GET | `/Tasks/{id}` | Get a single task | Yes |
-| POST | `/Tasks` | Create a task | Yes |
-| PUT | `/Tasks/{id}` | Update a task | Yes |
-| DELETE | `/Tasks/{id}` | Delete a task | Yes |
-| POST | `/api/ai/chat` | AI chat (in progress) | Yes |
+    ASSIST --> TOOLS[Application tools]
+    GATEWAY --> MCPCLIENT[Optional MCP client]
+    MCPCLIENT --> EXTERNAL[External MCP server]
 
-## Getting Started
+    DOCS --> HYBRID[Hybrid retrieval]
+    STREAM --> HYBRID
+    HYBRID --> VECTOR[Vector search]
+    HYBRID --> KEYWORD[Full-text search]
+    VECTOR --> RRF[Rank fusion]
+    KEYWORD --> RRF
+    RRF --> RANK[Configured ranking]
+    RANK --> EVIDENCE[Document evidence]
 
-### Prerequisites
+    TASKS --> DB[(PostgreSQL and pgvector)]
+    VECTOR --> DB
+    KEYWORD --> DB
+    DOCS --> DB
+
+    API --> MCP[MCP server]
+    MCP --> TOOLS
+```
+
+## Local prerequisites
+
 - JDK 25
-- MySQL 8+ running locally
-- Maven (or use the included `./mvnw`)
+- Docker with Docker Compose
+- Ollama
+- Maven Wrapper included in the repository
 
-### Configuration
-Set the following before running (recommended as environment variables rather than hardcoded):
+## Local startup
 
-```
-DB_URL=jdbc:mysql://localhost:3306/productivity_os
-DB_USERNAME=your_username
-DB_PASSWORD=your_password
-JWT_SECRET=your_base64_secret
-```
+Run these commands from the repository root.
 
-### Run
+### 1. Start PostgreSQL
 
-```bash
-./mvnw spring-boot:run
+```powershell
+docker compose up -d postgres
+docker compose ps
 ```
 
-The API starts on `http://localhost:8080`. Open `src/main/resources/static/index.html` in a browser (or serve it with any static file server) to use the frontend — it points to `API_BASE_URL = http://localhost:8080` by default.
+### 2. Check Ollama
 
-### Tests
-
-```bash
-./mvnw test
+```powershell
+ollama list
 ```
 
-## Security Notes
+The default model configuration uses
 
-- Passwords hashed with BCrypt (strength 12)
-- Stateless authentication via JWT, validated on every request through a custom filter
-- Resource ownership checked at the service layer on every read/update/delete — prevents cross-user access to tasks
+- `qwen3:4b-instruct-2507-q4_K_M` for primary chat
+- `llama3.2:latest` for fallback chat
+- `nomic-embed-text` for embeddings
 
-## License
+Pull any missing models.
 
-No license specified yet.
+```powershell
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+ollama pull llama3.2:latest
+ollama pull nomic-embed-text
+```
+
+### 3. Select the LangChain4j HTTP client
+
+The current dependency combination requires an explicit HTTP client
+selection when LangChain4j discovers multiple factories.
+
+For the current PowerShell session, preserve any existing JVM options and
+select the Spring client.
+
+```powershell
+$previousJavaToolOptions = $env:JAVA_TOOL_OPTIONS
+$env:JAVA_TOOL_OPTIONS = ("$previousJavaToolOptions -Dlangchain4j.http.clientBuilderFactory=dev.langchain4j.http.client.spring.restclient.SpringRestClientBuilderFactory").Trim()
+```
+
+Make the application's existing local configuration available to the
+Spring Boot process.
+
+### 4. Start the application
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Open `http://localhost:8080` in your browser.
+
+After stopping the application, restore the previous JVM options.
+
+```powershell
+$env:JAVA_TOOL_OPTIONS = $previousJavaToolOptions
+```
+
+## Dashboard
+
+The Nexus dashboard includes
+
+- Task statistics and deadlines
+- Task search and filters
+- Task creation and editing
+- Task assistant
+- Document library
+- Document questions and streaming answers
+- Document references returned with streamed responses
+
+## Main API areas
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/register` | Create an account |
+| POST | `/login` | Start a session |
+| GET | `/Tasks` | List tasks |
+| GET | `/Tasks/{id}` | Retrieve a task |
+| POST | `/Tasks` | Create a task |
+| PUT | `/Tasks/{id}` | Update a task |
+| DELETE | `/Tasks/{id}` | Delete a task |
+| POST | `/api/ai/chat` | Basic AI chat |
+| POST | `/api/ai/assistant` | Task assistant |
+| POST | `/api/ai/priority-suggestion` | Suggest a priority |
+| POST | `/api/ai/task-plan` | Generate a task plan |
+| POST | `/api/ai/stream` | Stream an AI response |
+| GET | `/api/ai/health` | Check AI provider health |
+| POST | `/api/rag/documents` | Upload a document |
+| GET | `/api/rag/documents` | List documents |
+| DELETE | `/api/rag/documents/{id}` | Delete a document |
+
+## Tests
+
+Run the Maven verification lifecycle with Docker available.
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+The project uses Surefire for ordinary tests and Failsafe for `*IT`
+integration tests. PostgreSQL integration tests use Testcontainers.
+
+Some live-model tests are opt-in and may be skipped during the default run.
+
+### Recorded verification
+
+The successful verification completed on 30 December 2026.
+
+| Test phase | Tests | Failures | Errors | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Surefire | 289 | 0 | 0 | 13 |
+| Failsafe | 2 | 0 | 0 | 0 |
+
+Result `BUILD SUCCESS`.
+
+The two Failsafe tests covered pgvector document search and PostgreSQL
+keyword search.
+
+## Current limitations
+
+- Local AI features depend on the configured Ollama runtime.
+- ONNX reranking requires compatible local model and tokenizer files.
+- External MCP is optional and requires its configured server process.
+- The application uses SSE and vanilla JavaScript for streaming.
+- Persistent conversation memory is outside the current release scope.
+- The committed Compose setup currently starts PostgreSQL. Application
+  container packaging and release deployment are Week 8 work.
+
+## Documentation
+
+Read the [documentation index](docs/README.md) for architecture decisions,
+weekly engineering logs, and the release plan.
+
+- [System overview](docs/architecture/system-overview.md)
+- [Document Q&A and RAG](docs/architecture/document-qa-rag.md)
+- [MCP integration](docs/architecture/mcp.md)
+- [Week 8 release plan](docs/weekly/week-08.md)
+
+## Release status
+
+The application has completed its recorded Maven verification and the
+reported local dashboard demonstrations.
+
+Container packaging, CI, deployment, release screenshots, and the final
+release demonstration remain tracked in Week 8.

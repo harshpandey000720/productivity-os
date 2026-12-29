@@ -1,58 +1,76 @@
 # Week 1 — PostgreSQL and Project Foundation
 
-**Type:** Retrospective; verify against the code and Git history.  
-**Dates:** [fill in only if known]
-
 ## Goal
 
-Move the application foundation toward PostgreSQL and prepare it for RAG:
+Move the application to PostgreSQL, introduce Flyway-managed schema
+changes, and establish the persistence foundation for RAG.
 
-- Dockerized PostgreSQL with pgvector available.
-- Flyway-managed database migrations.
-- Existing application data model moved from MySQL where applicable.
-- Tenant ID present in core data from the start.
-- Baseline tests and clearer package organization.
+## Implementation
 
-## Starting point
+### PostgreSQL and pgvector
 
-From configuration previously shared in chat:
+The application database was changed from MySQL to PostgreSQL.
 
-- The application was configured for MySQL.
-- Tests used H2.
-- The application already had JWT authentication and task-management code.
+Docker Compose provides a PostgreSQL service using the
+`pgvector/pgvector:pg16` image. A named volume preserves database data
+between ordinary container restarts.
 
-Confirm whether that description matches the repository state at the start of this work.
+The database service includes a PostgreSQL readiness health check.
 
-## Planned work and evidence
+### Flyway
 
-| Item | Status | Evidence / notes |
-|---|---|---|
-| PostgreSQL starts locally in Docker | Not verified | [compose file and health check] |
-| pgvector extension is available | Not verified | [migration or `SELECT extversion FROM pg_extension ...`] |
-| Flyway owns schema changes | Not verified | [migration files and application config] |
-| Data model moved from MySQL | Not verified | [which entities/configuration changed?] |
-| Tenant ID added to core tables | Not verified | [entities, migrations, scoped queries] |
-| Baseline test suite passes | Not verified | [exact command and result] |
-| Package structure cleaned up | Not verified | [what moved, if anything] |
+The migration directory contains the following schema history.
 
-## Actual result
+| Migration | Purpose |
+|---|---|
+| `V1__initial_schema.sql` | Initial application schema |
+| `V2__add_tenant_id.sql` | Tenant identifiers |
+| `V3__create_document_embeddings.sql` | pgvector extension and embedding storage |
+| `V4__document_embeddings_full_text_search.sql` | Text-search and metadata indexes |
+| `V5__rag_documents.sql` | Document registry |
+| `V6__assign_personal_tenant_per_user.sql` | Personal tenant data migration |
 
-Write only what is supported by the current code, tests, or commit history:
+The first two migrations established the application foundation.
+Subsequent weeks extended the schema for RAG and tenant data.
 
-- Completed:
-    - [verified item]
-- Incomplete:
-    - [remaining item]
-- Changed from the plan:
-    - [what changed and why]
+### Application persistence
 
-## Tests and proof
+Spring Data JPA continues to support users and tasks.
 
-- Command run: `[exact command]`
-- Result: `[pass/fail and test count]`
-- Migration check: `[what was verified]`
-- Data-preservation check: `[what was verified, if a migration happened]`
+The application now also stores document records and embedded chunks
+in PostgreSQL.
 
-## Carry-over
+Hibernate automatic schema updates are disabled for the application.
+Flyway owns the versioned application schema.
 
-- [specific remaining task]
+### Project organization
+
+The source tree separates controllers, services, repositories, entities,
+DTOs, and configuration.
+
+AI-specific components are organized under the `ai` package.
+
+## Evidence
+
+Relevant commits
+
+- `d422ecc` — PostgreSQL and pgvector migration
+- `f00be00` — tenant-related persistence changes
+- `aa35411` — PostgreSQL foundation closeout
+
+Relevant test classes include `TaskOwnershipPostgresTest`,
+`TenantIsolationTest`, and the repository integration tests.
+
+The latest complete Maven verification passed on 30 December 2026.
+
+## Migration scope
+
+The repository records schema and application configuration changes.
+
+A complete transfer of historical production data from MySQL is not
+claimed. No production dataset transfer is recorded in this log.
+
+## Result
+
+The application has a PostgreSQL foundation, versioned migrations, and
+the persistence structures used by the later RAG implementation.

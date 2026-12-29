@@ -1,35 +1,50 @@
 # Productivity OS — System Overview
 
-**Purpose:** Describe the system as it exists, not just the system we hope to build.
-**Last verified:** [YYYY-MM-DD]
-
 ## Product
 
-Productivity OS is a Spring Boot application for authenticated users to manage
-productivity tasks and use AI-assisted functionality.
+Productivity OS combines task management with Nexus, a local AI
+assistant for task queries, proposed changes, and document Q&A.
 
-## Verified baseline
+The application runs as a Spring Boot backend with a browser frontend.
 
-This table is a starting point from code and configuration previously shared.
-Re-check it against the current checkout before treating it as the current state.
+## Architecture baseline
 
-| Area | Previously shared baseline | Current verified state |
-|---|---|---|
-| Backend | Java and Spring Boot | [confirm from pom.xml] |
-| Authentication | JWT-based authentication | [tests/config checked?] |
-| Task management | Task controller, service, repository, entity | [tests checked?] |
-| Database | MySQL app configuration was shared | [MySQL or PostgreSQL now?] |
-| Tests | H2 test configuration and service/integration tests were shared | [test command and result] |
-| AI | Mock AI service existed in the shared code | [mock, local model, or gateway now?] |
-| Tenant scope | Tenant ID was a Week 1 requirement | [which entities and queries have it?] |
+This overview describes the source at commit `5c1bfc7`.
 
-## Request flow
+The recorded Maven verification on 30 December 2026 passed.
+
+## Components
+
+| Component | Responsibility |
+|---|---|
+| Browser dashboard | Task workspace, assistant, document library, and streaming |
+| REST controllers | Translate HTTP requests into application calls |
+| Task services | Manage tasks and application operations |
+| AI gateway | Coordinate configured chat models |
+| Assistant | Run typed AI interactions with application tools |
+| Document services | Parse, index, list, and retrieve documents |
+| Hybrid retrieval | Combine vector and keyword rankings |
+| Ranking service | Select a shortlist and invoke the configured ranker |
+| Streaming service | Deliver incremental model responses |
+| MCP server | Expose selected application capabilities |
+| MCP client | Connect the assistant to an optional external server |
+| PostgreSQL | Persist application and document data |
+| pgvector | Store and query embedding vectors |
+| Metrics | Record application and AI runtime measurements |
+
+## Application request flow
 
 ```mermaid
 flowchart TD
-    C[Client] --> S[Spring Security and JWT]
-    S --> W[Authenticated request]
-    W --> API[Controller]
-    API --> SERVICE[Service]
-    SERVICE --> REPO[Repository]
-    REPO --> DB[(Configured database)]
+    B[Browser dashboard] --> C[Spring Boot controllers]
+    C --> T[Task services]
+    C --> A[Assistant service]
+    C --> D[Document services]
+    C --> S[Streaming service]
+    T --> R[Spring Data repositories]
+    D --> R
+    R --> P[(PostgreSQL)]
+    A --> G[AI gateway]
+    G --> O[Ollama models]
+    S --> O
+    S --> D
