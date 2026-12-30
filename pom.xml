@@ -231,7 +231,25 @@
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<langchain4j.http.clientBuilderFactory>
+							dev.langchain4j.http.client.spring.restclient.SpringRestClientBuilderFactory
+						</langchain4j.http.clientBuilderFactory>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-failsafe-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<langchain4j.http.clientBuilderFactory>
+							dev.langchain4j.http.client.spring.restclient.SpringRestClientBuilderFactory
+						</langchain4j.http.clientBuilderFactory>
+					</systemPropertyVariables>
+				</configuration>
 				<executions>
 					<execution>
 						<goals>
