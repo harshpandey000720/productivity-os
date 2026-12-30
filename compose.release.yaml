@@ -1,0 +1,27 @@
+services:
+  app:
+    image: productivity-os:week8
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/productivity_os
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    secrets:
+      - source: jwt_secret
+        target: JWT_SECRET
+      - source: db_password
+        target: DB_PASSWORD
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+secrets:
+  jwt_secret:
+    environment: JWT_SECRET

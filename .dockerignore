@@ -1,0 +1,13 @@
+.git
+.github
+.idea
+.vscode
+target
+docs
+scratch
+.env
+.env.*
+*.log
+*.iml
+*.docx
+*.pdf
