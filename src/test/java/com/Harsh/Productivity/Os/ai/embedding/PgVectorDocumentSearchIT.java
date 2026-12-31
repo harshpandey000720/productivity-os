@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Testcontainers
-public class PgVectorDocumentSearchIT {
+public class PgVectorDocumentSearchIT extends FixedEmbeddingTestSupport{
     @Container
     static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer("pgvector/pgvector:pg16")

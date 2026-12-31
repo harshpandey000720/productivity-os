@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest
 @Testcontainers
-public class PgVectorKeywordSearchIT {
+public class PgVectorKeywordSearchIT extends FixedEmbeddingTestSupport {
     @Container
     static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer("pgvector/pgvector:pg16")
