@@ -1,7 +1,7 @@
 /**
  * Productivity OS - Central Frontend Controller
  */
-const API_BASE_URL = 'http://localhost:8080';
+const API_BASE_URL = window.location.origin;
 const jwt = localStorage.getItem('jwtToken');
 // --- 1. Theme Configuration ---
 function initTheme() {
